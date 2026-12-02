@@ -458,7 +458,7 @@
       }
     }
   </style>
-  <script>console.info('isl9');</script>
+  <script>console.info('isl10');</script>
 </head>
 <body>
   <div id="view"></div>
@@ -589,13 +589,13 @@
   /* BOSS_COPY: official clash copy from BIM內容設計師
      (/workspace/bim-island/boss-clash-copy.md). Ids unchanged. */
   const BOSS_COPY = {
-    introTitle: 'BIM Boss 出現',
-    introHint: '主島出現一團混亂嘅機電管線。跟提示找出互相撞位嘅錯誤管線，點擊排除碰撞，唔好點冇衝突嗰啲。',
+    introTitle: '開始碰撞檢測',
+    introHint: '主島啱啱起好嘅機電管線入面，隱藏咗幾個碰撞點。跟提示找出互相撞位嘅錯誤管線，點擊排除碰撞，唔好點冇衝突嗰啲。',
     kicker: '碰撞檢測',
     fightHint: '藍管係給排水、黃管係空調風管、紅管係電氣。跟提示點擊互相干擾嘅管線，唔好點冇衝突嘅管。',
     wrong: '呢條管冇碰撞。跟提示搵互相干擾嘅系統，例如交叉、穿越或壓住對方嘅管線，先好亂點。',
     progress: (done, total) => '已排除碰撞 ' + done + '/' + total,
-    hud: (done, total) => 'BIM Boss · 已排除 ' + done + '/' + total,
+    hud: (done, total) => '碰撞檢測 · 已排除 ' + done + '/' + total,
     defeatedTitle: '已擊敗 BIM Boss',
     defeatedBody: '十件構件已喺主島組裝完成，四處空間衝突亦已排除。給排水、空調風管同電氣管線而家各行其路，安裝同檢修都唔會再撞位。',
     defeatedHint: '所有碰撞已排除，BIM Boss 已被擊敗。機電管線而家各行其路，可以喺主島行近睇清楚。',
@@ -1396,6 +1396,8 @@
   const hitMat = new THREE.MeshBasicMaterial({
     transparent: true, opacity: 0, depthWrite: false, fog: false,
   });
+  hitMat.userData.glass = true;
+  hitMat.userData.baseOpacity = 0;
   const MEP_MAT = {
     water: new THREE.MeshLambertMaterial({ color: 0x2f6bff, emissive: 0x1a3aaa, flatShading: true }),
     hvac: new THREE.MeshLambertMaterial({ color: 0xffd400, emissive: 0x7a5a00, flatShading: true }),
@@ -1451,12 +1453,13 @@
       mesh.userData.bossPick = pick;
       capA.userData.bossPick = pick;
       capB.userData.bossPick = pick;
-      const hr = Math.max(r * 2.5, 0.78);
+      const hr = Math.max(r * 2.8, 1.28);
       const hit = new THREE.Mesh(pipeUnit, hitMat);
       setPipePose(hit, ax, ay, az, bx, by, bz, hr, 1.08, hr);
       hit.userData.bossPick = pick;
       parent.add(hit);
       bossPickables.push(hit, mesh, capA, capB);
+      rec.hit = hit;
     }
     return mesh;
   }
@@ -1509,13 +1512,13 @@
     const markMat = new THREE.MeshBasicMaterial({
       color: 0xff3344, transparent: true, opacity: 0.86, depthWrite: false, fog: false,
     });
-    const marker = new THREE.Mesh(new THREE.SphereGeometry(0.82, 14, 10), markMat);
+    const marker = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 10), markMat);
     marker.position.set(mx, my, mz);
     marker.renderOrder = 5;
     marker.userData.bossPick = { kind: 'clash', id, side: 'mark' };
     const markHit = new THREE.Mesh(sphUnit, hitMat);
     markHit.position.set(mx, my, mz);
-    markHit.scale.setScalar(1.25);
+    markHit.scale.setScalar(1.7);
     markHit.userData.bossPick = marker.userData.bossPick;
     bossRoot.add(marker, markHit);
     bossPickables.push(marker, markHit);
@@ -1527,33 +1530,33 @@
     bossClashes.push(rec);
   }
 
-  // Clash 1: water × HVAC, same height cross at origin-ish
+  // Clash 1: water × HVAC, same height, inside the 4D floors
   makeClash(
     'wh',
-    'water', 0.32, [-4.6, 3.4, 0.2], [4.6, 3.4, 0.2],
-    'hvac', 0.44, [0.2, 3.4, -4.6], [0.2, 3.4, 4.6],
-    0.2, 3.4, 0.2
+    'water', 0.26, [-5.0, 3.35, 0.55], [5.0, 3.35, 0.55],
+    'hvac', 0.4, [0.35, 3.35, -3.6], [0.35, 3.35, 3.6],
+    0.35, 3.35, 0.55
   );
-  // Clash 2: electrical × water
+  // Clash 2: electrical passing through water
   makeClash(
     'ew',
-    'elec', 0.22, [-3.4, 5.2, 1.4], [4.8, 5.2, 1.4],
-    'water', 0.3, [1.6, 5.2, -3.6], [1.6, 5.2, 4.2],
-    1.6, 5.2, 1.4
+    'elec', 0.18, [-4.6, 5.45, 1.55], [4.8, 5.45, 1.55],
+    'water', 0.28, [1.55, 5.45, -3.4], [1.55, 5.45, 3.5],
+    1.55, 5.45, 1.55
   );
-  // Clash 3: HVAC × electrical
+  // Clash 3: HVAC pressing down on the electrical tray
   makeClash(
     'he',
-    'hvac', 0.4, [-5.0, 6.4, -1.2], [3.2, 6.4, -1.2],
-    'elec', 0.22, [-1.8, 6.4, -4.6], [-1.8, 6.4, 3.6],
-    -1.8, 6.4, -1.2
+    'hvac', 0.38, [-4.8, 7.55, -1.25], [3.6, 7.55, -1.25],
+    'elec', 0.16, [-1.55, 7.22, -3.4], [-1.55, 7.22, 3.3],
+    -1.55, 7.38, -1.25
   );
-  // Clash 4: water riser × HVAC
+  // Clash 4: water riser up through HVAC
   makeClash(
     'riser',
-    'water', 0.3, [2.6, 0.55, -2.4], [2.6, 7.2, -2.4],
-    'hvac', 0.4, [-1.0, 4.4, -2.4], [5.6, 4.4, -2.4],
-    2.6, 4.4, -2.4
+    'water', 0.24, [3.3, 1.2, -2.6], [3.3, 8.6, -2.6],
+    'hvac', 0.32, [-1.2, 6.15, -2.6], [4.8, 6.15, -2.6],
+    3.3, 6.15, -2.6
   );
 
   function addClean(sys, r, ax, ay, az, bx, by, bz) {
@@ -1561,11 +1564,10 @@
     addPipeSeg(bossRoot, sys, r, ax, ay, az, bx, by, bz, pick);
     bossClean.push(pick);
   }
-  addClean('water', 0.28, -5.2, 1.5, 4.6, 5.2, 1.5, 4.6);
-  addClean('elec', 0.2, -5.4, 2.2, -5.0, -5.4, 2.2, 5.0);
-  addClean('hvac', 0.38, -4.0, 8.0, 3.6, 4.0, 8.0, 3.6);
-  addClean('elec', 0.18, -3.4, 0.5, -4.2, -3.4, 7.0, -4.2);
-  addClean('water', 0.26, 4.8, 1.4, -5.0, 4.8, 1.4, 2.0);
+  addClean('water', 0.18, -4.6, 1.55, 2.7, 4.4, 1.55, 2.7);
+  addClean('elec', 0.14, -4.2, 1.2, 2.4, -4.2, 6.8, 2.4);
+  addClean('hvac', 0.26, -3.8, 8.15, 2.5, 2.2, 8.15, 2.5);
+  addClean('water', 0.16, -4.4, 2.0, -3.2, -0.4, 2.0, -3.2);
 
   const tweens = [];
 
@@ -1775,21 +1777,7 @@
     }
 
     const g8 = seqStepGroups[7];
-    for (let lv = 1; lv <= 5; lv++) {
-      const yMid = seqFloorTop(lv - 1) + (SQFH - SQSLAB) * 0.4;
-      const yHi = seqFloorTop(lv) - SQSLAB - 0.18;
-      seqAddPipe(g8, seqMat.water, 0.13, -5.2, yMid, 3.15, 5.2, yMid, 3.15);
-      seqAddDuct(g8, seqMat.hvac, 0.46, 0.3, -5.1, yMid + 0.22, 1.55, 5.1, yMid + 0.22, 1.55);
-      seqAddPipe(g8, seqMat.elec, 0.1, -5.0, yHi, 3.7, 5.0, yHi, 3.7);
-      seqAddPipe(g8, seqMat.elec, 0.09, 4.55, yHi, -3.6, 4.55, yHi, 3.7);
-    }
-    const yBot = SQBASE + SQFOUND_H + 0.2;
-    const yTop = seqFloorTop(5) - 0.05;
-    seqAddPipe(g8, seqMat.water, 0.14, 4.55, yBot, 3.15, 4.55, yTop, 3.15);
-    seqAddDuct(g8, seqMat.hvac, 0.42, 0.42, -4.35, yBot, 1.55, -4.35, yTop, 1.55);
-    seqAddPipe(g8, seqMat.elec, 0.1, 4.55, yBot, 3.7, 4.55, yTop, 3.7);
-    seqAddPipe(g8, seqMat.water, 0.12, 4.55, seqFloorTop(2) + 0.35, 3.15, 4.55, seqFloorTop(2) + 0.35, -2.2);
-    seqAddDuct(g8, seqMat.hvac, 0.36, 0.28, -2.2, seqFloorTop(3) + 0.25, -3.2, 4.6, seqFloorTop(3) + 0.25, 3.15);
+    g8.name = 'seqMep';
 
     const g9 = seqStepGroups[8];
     const roofY = seqFloorTop(5);
@@ -1816,7 +1804,60 @@
     seqGlowLight.position.set(0, seqFloorTop(3), 0);
     g10.add(seqGlowLight);
   }
+  function mountMepOnStep8() {
+    const host = seqStepGroups[7];
+    for (let i = 0; i < bossPipeMeshes.length; i++) {
+      const p = bossPipeMeshes[i];
+      if (!p.pick) continue;
+      host.add(p.mesh);
+      host.add(p.capA);
+      host.add(p.capB);
+      if (p.hit) host.add(p.hit);
+    }
+    for (let i = 0; i < bossClashes.length; i++) {
+      host.add(bossClashes[i].marker);
+      host.add(bossClashes[i].markHit);
+    }
+  }
+  function setClashGlass(open) {
+    const host = seqStepGroups[5];
+    if (!host) return;
+    host.traverse((obj) => {
+      if (!obj.isMesh || !obj.material || !obj.material.userData) return;
+      if (!obj.material.userData.glass || obj.material === seqMat.glow) return;
+      const base = obj.material.userData.baseOpacity;
+      if (!(base > 0)) return;
+      obj.material.transparent = true;
+      obj.material.depthWrite = false;
+      obj.material.opacity = open ? base * 0.55 : base;
+    });
+  }
+  function aimClashCamera(snap) {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const far = aspect < 0.9;
+    cineX = far ? 23 : 15.2;
+    cineY = far ? 13.6 : 8.4;
+    cineZ = far ? 25 : 16.2;
+    cineLX = 0;
+    cineLY = far ? 3.4 : 4.8;
+    cineLZ = 0;
+    if (snap) {
+      wantX = cineX; wantY = cineY; wantZ = cineZ;
+      wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
+      camera.position.set(cineX, cineY, cineZ);
+      camera.lookAt(cineLX, cineLY, cineLZ);
+    }
+  }
+  function showSeqBuilding() {
+    for (let i = 0; i < 9; i++) {
+      const g = seqStepGroups[i];
+      if (!g) continue;
+      g.visible = true;
+      g.traverse((obj) => { if (obj.isMesh) obj.visible = true; });
+    }
+  }
   buildSeqGeometry();
+  mountMepOnStep8();
 
   function appearGroup(group, instant) {
     group.visible = true;
@@ -1936,9 +1977,7 @@
     } catch (err) {}
   }
   function runStep10(instant) {
-    hideSeqProcedural();
-    if (!instant) disposeSeqProcedural();
-    else hideSeqProcedural();
+    showSeqBuilding();
     seqStepGroups[9].visible = true;
     if (seqGlow) {
       seqGlow.visible = true;
@@ -1947,7 +1986,6 @@
     if (seqGlowLight) seqGlowLight.intensity = instant ? 1.6 : 0.2;
     seqDoneEl.textContent = '🏆 竣工！';
     seqDoneEl.classList.add('open');
-    loadSchoolModel();
   }
   function setSeqLabel(n) {
     const lab = SEQ_LABELS[Math.max(0, n - 1)] || '';
@@ -2015,20 +2053,17 @@
   }
   function finishSeqInstant() {
     seqAnims.length = 0;
-    hideSeqProcedural();
-    seqStep = 10;
+    showSeqBuilding();
+    seqStep = 9;
     seqPhase = 'done';
     seqComplete = true;
     seqPaused = false;
     seqPanel.classList.remove('open');
     seqDoneEl.classList.remove('open');
-    document.body.dataset.seqStep = '10';
+    document.body.dataset.seqStep = '9';
     document.body.dataset.seqPhase = seqPhase;
-    seqStepGroups[9].visible = true;
-    if (seqGlow) { seqGlow.visible = true; seqGlow.scale.set(2.4, 2.4, 2.4); }
-    if (seqGlowLight) seqGlowLight.intensity = 1.1;
-    loadSchoolModel();
-    if (!seqDisposed) disposeSeqProcedural();
+    if (seqGlow) seqGlow.visible = false;
+    if (seqGlowLight) seqGlowLight.intensity = 0;
   }
   function tickSeq(dt) {
     if (seqGlow && seqGlow.visible) {
@@ -2363,16 +2398,14 @@
     pendingDone = false;
     bossResolved = 0;
     bossScaleT = 0;
-    bossRoot.visible = true;
-    bossRoot.scale.setScalar(0.04);
-    cineX = 16;
-    cineY = 14;
-    cineZ = 20;
-    cineLX = 0;
-    cineLY = 4.3;
-    cineLZ = 0;
-    cineT = 2.6;
+    bossRoot.visible = false;
+    showSeqBuilding();
+    if (seqGlow) seqGlow.visible = false;
+    if (seqGlowLight) seqGlowLight.intensity = 0.25;
+    setClashGlass(true);
     aimIsland = -1;
+    aimClashCamera(true);
+    cineT = 1.15;
     if (camera.fov !== 62) {
       camera.fov = 62;
       camera.updateProjectionMatrix();
@@ -2420,6 +2453,7 @@
     updateHud();
     doneTitle.textContent = BOSS_COPY.defeatedTitle;
     doneBody.textContent = BOSS_COPY.defeatedBody;
+    loadSchoolModel();
     setTimeout(() => {
       if (bossPhase !== 'won') return;
       showVictory();
@@ -2864,29 +2898,33 @@
       cityLight.intensity = 1.35 + Math.sin(time * 2.1) * 0.18;
     }
 
-    if (bossRoot.visible && bossPhase !== 'off') {
-      bossScaleT += dt;
-      const u = bossScaleT < 1.15 ? bossScaleT / 1.15 : 1;
-      const e = u * u * (3 - 2 * u);
-      const base = 0.04 + 0.96 * e;
-      bossRoot.scale.setScalar(base);
-      bossKnot.rotation.y = time * (bossPhase === 'won' ? 0.25 : 0.7);
-      bossKnot.rotation.x = Math.sin(time * 0.6) * 0.18;
-      const pulse = 0.08 * (1 - bossResolved / Math.max(1, bossClashes.length));
-      const health = 1 - bossResolved / Math.max(1, bossClashes.length);
-      bossCore.rotation.y = time * 0.55;
-      bossCore.scale.setScalar((bossPhase === 'won' ? 0.72 : 0.92 + health * 0.2) + Math.sin(time * 3.2) * pulse);
-      bossLight.intensity = bossPhase === 'won' ? 0.8 : 0.9 + health * 0.7 + Math.sin(time * 4) * 0.15;
+    if (bossPhase !== 'off') {
+      bossRoot.visible = false;
       for (let i = 0; i < bossClashes.length; i++) {
         const m = bossClashes[i].marker;
         if (!m.visible) continue;
-        const s = 0.85 + Math.sin(time * 4.4 + i) * 0.18;
+        const s = 0.92 + Math.sin(time * 4.4 + i) * 0.12;
         m.scale.setScalar(s);
-        m.material.opacity = 0.72 + Math.sin(time * 5 + i) * 0.18;
+        m.material.opacity = 0.78 + Math.sin(time * 5 + i) * 0.16;
       }
     }
 
     if (seqPhase === 'play') {
+      wantX = cineX; wantY = cineY; wantZ = cineZ;
+      wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
+    } else if (bossPhase === 'intro' || bossPhase === 'fight' || bossPhase === 'won') {
+      if (cineT > 0) {
+        cineT -= dt;
+        if (cineT < 0) cineT = 0;
+        if (cineT === 0) {
+          if (camera.fov !== 60) {
+            camera.fov = 60;
+            camera.updateProjectionMatrix();
+          }
+          if (bossPhase === 'intro') bossPhase = 'fight';
+        }
+      }
+      aimClashCamera(false);
       wantX = cineX; wantY = cineY; wantZ = cineZ;
       wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
     } else if (cineT > 0) {
@@ -2992,8 +3030,9 @@
     bossPhase = 'won';
     pendingDone = false;
     cineT = 0;
-    bossRoot.visible = true;
-    bossRoot.scale.setScalar(1);
+    bossRoot.visible = false;
+    showSeqBuilding();
+    setClashGlass(true);
     bossScaleT = 2;
     bossResolved = bossClashes.length;
     for (let i = 0; i < bossClashes.length; i++) {
