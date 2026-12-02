@@ -327,8 +327,67 @@
       transition: box-shadow 0.08s linear;
     }
     #flash.show { box-shadow: inset 0 0 90px 28px rgba(255, 32, 54, 0.62); }
+
+    #victory {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(4, 12, 28, 0.84);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+    #victory.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    #victory-fx {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .victory-card {
+      position: relative;
+      z-index: 1;
+      width: min(560px, calc(100vw - 32px));
+      padding: 28px 22px 22px;
+      text-align: center;
+      border-radius: 18px;
+      background: rgba(8, 18, 40, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 20px 64px rgba(0, 0, 0, 0.55);
+    }
+    #victory h2 {
+      color: #ffffff;
+      font-size: clamp(18px, 5.4vw, 28px);
+      font-weight: 800;
+      line-height: 1.45;
+      margin: 0 0 18px;
+    }
+    #victory-close {
+      min-height: 44px;
+      padding: 0 22px;
+      border: none;
+      border-radius: 10px;
+      background: #4ecdc4;
+      color: #072018;
+      font: inherit;
+      font-size: clamp(15px, 3.8vw, 16px);
+      font-weight: 800;
+      cursor: pointer;
+    }
+    #victory-close:active { filter: brightness(1.08); }
+
   </style>
-  <script>console.info('isl8');</script>
+  <script>console.info('isl9');</script>
 </head>
 <body>
   <div id="view"></div>
@@ -361,6 +420,14 @@
     <ul id="boss-hints"></ul>
   </aside>
 
+  <div id="victory" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+    <canvas id="victory-fx" aria-hidden="true"></canvas>
+    <div class="victory-card">
+      <h2 id="victory-title">🏆 恭喜你！你已成功運用 BIM 知識建造了這座城市！</h2>
+      <button type="button" id="victory-close">繼續探索</button>
+    </div>
+  </div>
+
   <script type="importmap">
   {
     "imports": {
@@ -370,6 +437,7 @@
   </script>
   <script type="module">
   import * as THREE from 'three';
+  import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
   const QUIZ = [
     {
@@ -481,6 +549,60 @@
     ],
   };
   const DEBUG_BOSS = /(?:^|[?&])boss=1(?:&|$)/.test(location.search);
+  const DEBUG_WIN = /(?:^|[?&])win=1(?:&|$)/.test(location.search);
+  const DEBUG_SEQ = /(?:^|[?&])seq=1(?:&|$)/.test(location.search);
+
+  const SFX_SRC = {
+    success: 'audio/success.mp3',
+    error: 'audio/error.mp3',
+    pickup: 'audio/pickup.mp3',
+  };
+  const sfxBank = {};
+  for (const key in SFX_SRC) {
+    const el = new Audio();
+    el.preload = 'auto';
+    el.setAttribute('playsinline', '');
+    el.dataset.missing = '0';
+    el.addEventListener('error', () => { el.dataset.missing = '1'; });
+    try { el.src = SFX_SRC[key]; } catch (err) { el.dataset.missing = '1'; }
+    sfxBank[key] = el;
+  }
+  let audioUnlocked = false;
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    for (const key in sfxBank) {
+      const el = sfxBank[key];
+      if (el.dataset.missing === '1') continue;
+      try {
+        el.muted = true;
+        const p = el.play();
+        const reset = () => {
+          try { el.pause(); el.currentTime = 0; } catch (err) {}
+          el.muted = false;
+        };
+        if (p && typeof p.then === 'function') p.then(reset).catch(reset);
+        else reset();
+      } catch (err) {
+        el.muted = false;
+      }
+    }
+  }
+  function playSfx(name) {
+    const el = sfxBank[name];
+    if (!el || el.dataset.missing === '1') return;
+    try {
+      const node = el.cloneNode(true);
+      node.currentTime = 0;
+      const p = node.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (err) {}
+  }
+  const unlockOnce = () => unlockAudio();
+  window.addEventListener('pointerdown', unlockOnce, { capture: true, once: true });
+  window.addEventListener('touchstart', unlockOnce, { capture: true, once: true, passive: true });
+  window.addEventListener('keydown', unlockOnce, { capture: true, once: true });
+
 
   const MAIN_R = 30;
   const SMALL_R = 10;
@@ -531,6 +653,8 @@
   const bossHints = document.getElementById('boss-hints');
   const joyEl = document.getElementById('joy');
   const knobEl = document.getElementById('joy-knob');
+  const victoryEl = document.getElementById('victory');
+  const victoryFx = document.getElementById('victory-fx');
 
   const coarse0 = matchMedia('(pointer: coarse)').matches || window.innerWidth < 820;
   const renderer = new THREE.WebGLRenderer({
@@ -556,6 +680,10 @@
   const sun = new THREE.DirectionalLight(0xfff1d0, 1.05);
   sun.position.set(36, 72, 18);
   scene.add(sun);
+  const cityLight = new THREE.PointLight(0xb8fff6, 0, 32, 2);
+  cityLight.position.set(0, 8.2, 0);
+  scene.add(cityLight);
+  let buildingLit = false;
 
   const starN = 420;
   const starArr = new Float32Array(starN * 3);
@@ -1077,6 +1205,435 @@
     parts.push(g);
   }
 
+  function lightUpBuilding() {
+    if (buildingLit) return;
+    buildingLit = true;
+    for (let i = 0; i < partMats.length; i++) {
+      const mat = partMats[i];
+      const glow = mat.color.clone().multiplyScalar(0.9);
+      mat.emissive.copy(glow);
+      if ('emissiveIntensity' in mat) mat.emissiveIntensity = 1.2;
+    }
+    cityLight.intensity = 1.45;
+    cityLight.color.setHex(0xb8fff6);
+  }
+
+
+  const SEQ_NAMES = [
+    '1F 結構',
+    '2F 結構',
+    '3F 結構',
+    '4F 結構',
+    '5F 結構封頂',
+    '外牆幕牆',
+    '室內間隔',
+    '機電管線',
+    '天面水箱',
+    '🏆 竣工！',
+  ];
+  const SEQ_HINTS = [
+    '4D · 1/10 1F 結構（基礎、柱、樓板）',
+    '4D · 2/10 2F 結構（柱、樓板）',
+    '4D · 3/10 3F 結構（柱、樓板）',
+    '4D · 4/10 4F 結構（柱、樓板）',
+    '4D · 5/10 5F 結構封頂',
+    '4D · 6/10 外牆幕牆',
+    '4D · 7/10 室內間隔',
+    '4D · 8/10 機電管線（藍給排水、黃風管、紅電氣）',
+    '4D · 9/10 天面水箱',
+    '🏆 竣工！',
+  ];
+  const seqRoot = new THREE.Group();
+  seqRoot.name = 'seq4d';
+  seqRoot.visible = false;
+  scene.add(seqRoot);
+  const seqBuild = new THREE.Group();
+  seqRoot.add(seqBuild);
+  const seqModelRoot = new THREE.Group();
+  seqModelRoot.name = 'schoolSimplified';
+  seqModelRoot.visible = false;
+  seqRoot.add(seqModelRoot);
+  const seqWhite = new THREE.PointLight(0xffffff, 0, 36, 1.4);
+  seqWhite.position.set(0, 7.2, 2.2);
+  seqRoot.add(seqWhite);
+  const seqLamp = new THREE.Group();
+  seqLamp.visible = false;
+  const seqLampBulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.55, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })
+  );
+  seqLampBulb.position.set(0, 9.6, 0);
+  const seqLampBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.35, 2.4, 8.2, 8, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false,
+      side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending,
+    })
+  );
+  seqLampBeam.position.set(0, 5.4, 0);
+  const seqLampPool = new THREE.Mesh(
+    new THREE.CircleGeometry(6.4, 20),
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, fog: false,
+    })
+  );
+  seqLampPool.rotation.x = -Math.PI / 2;
+  seqLampPool.position.y = 0.06;
+  seqLamp.add(seqLampBulb, seqLampBeam, seqLampPool);
+  seqRoot.add(seqLamp);
+
+  const seqColMat = new THREE.MeshLambertMaterial({ color: 0xb0b7bf, flatShading: true });
+  const seqSlabMat = new THREE.MeshLambertMaterial({ color: 0x6e767e, flatShading: true });
+  const seqFoundMat = new THREE.MeshLambertMaterial({ color: 0x4a5158, flatShading: true });
+  const seqRoofMat = new THREE.MeshLambertMaterial({ color: 0x8b939b, flatShading: true });
+  const seqGlassMat = new THREE.MeshBasicMaterial({
+    color: 0x3ecfc4, transparent: true, opacity: 0.34, depthWrite: false,
+    side: THREE.DoubleSide, fog: false,
+  });
+  const seqWallMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  const seqMepMat = {
+    water: new THREE.MeshLambertMaterial({ color: 0x2f6bff, emissive: 0x143088, flatShading: true }),
+    hvac: new THREE.MeshLambertMaterial({ color: 0xf0d000, emissive: 0x6a5800, flatShading: true }),
+    elec: new THREE.MeshLambertMaterial({ color: 0xe03333, emissive: 0x5a0808, flatShading: true }),
+  };
+  const seqCyl = new THREE.CylinderGeometry(1, 1, 1, 6);
+  const SEQ_FH = 1.58;
+  const SEQ_BASE = 0.3;
+  const SEQ_BW = 8.2;
+  const SEQ_BD = 6.4;
+  function seqFloorTop(level) { return SEQ_BASE + level * SEQ_FH; }
+  function seqBox(parent, mat, w, h, d, x, y, z) {
+    const m = new THREE.Mesh(unitBox, mat);
+    m.scale.set(w, h, d);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  }
+  function seqPipe(parent, mat, r, ax, ay, az, bx, by, bz) {
+    const mesh = new THREE.Mesh(seqCyl, mat);
+    const dir = new THREE.Vector3(bx - ax, by - ay, bz - az);
+    const len = Math.max(0.05, dir.length());
+    mesh.position.set((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5);
+    mesh.scale.set(r, len, r);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.multiplyScalar(1 / len));
+    parent.add(mesh);
+    return mesh;
+  }
+  const SEQ_COLS = [
+    [-3.15, -2.35], [3.15, -2.35], [-3.15, 2.35], [3.15, 2.35],
+    [0, -2.35], [0, 2.35], [-3.15, 0], [3.15, 0],
+  ];
+  function seqAddLevel(group, level, roof) {
+    const y0 = level === 1 ? SEQ_BASE : seqFloorTop(level - 1);
+    const y1 = seqFloorTop(level);
+    const slabH = roof ? 0.34 : 0.2;
+    const colH = Math.max(0.4, y1 - y0 - slabH);
+    const colY = y0 + colH * 0.5;
+    for (let i = 0; i < SEQ_COLS.length; i++) {
+      seqBox(group, seqColMat, 0.42, colH, 0.42, SEQ_COLS[i][0], colY, SEQ_COLS[i][1]);
+    }
+    seqBox(group, roof ? seqRoofMat : seqSlabMat, SEQ_BW, slabH, SEQ_BD, 0, y1 - slabH * 0.5, 0);
+  }
+  const seqGroups = [];
+  for (let level = 1; level <= 5; level++) {
+    const g = new THREE.Group();
+    g.name = 'seq-floor-' + level;
+    g.visible = false;
+    if (level === 1) seqBox(g, seqFoundMat, SEQ_BW + 1.15, 0.24, SEQ_BD + 1.05, 0, 0.16, 0);
+    seqAddLevel(g, level, level === 5);
+    if (level === 5) {
+      const top = seqFloorTop(5);
+      seqBox(g, seqRoofMat, SEQ_BW + 0.3, 0.16, 0.16, 0, top + 0.12, SEQ_BD * 0.5);
+      seqBox(g, seqRoofMat, SEQ_BW + 0.3, 0.16, 0.16, 0, top + 0.12, -SEQ_BD * 0.5);
+      seqBox(g, seqRoofMat, 0.16, 0.16, SEQ_BD, SEQ_BW * 0.5, top + 0.12, 0);
+      seqBox(g, seqRoofMat, 0.16, 0.16, SEQ_BD, -SEQ_BW * 0.5, top + 0.12, 0);
+    }
+    seqBuild.add(g);
+    seqGroups.push(g);
+  }
+  const seqGlass = new THREE.Group();
+  seqGlass.name = 'seq-glass';
+  seqGlass.visible = false;
+  {
+    const gh = seqFloorTop(5) - SEQ_BASE;
+    const gy = SEQ_BASE + gh * 0.5;
+    seqBox(seqGlass, seqGlassMat, SEQ_BW + 0.55, gh, 0.12, 0, gy, SEQ_BD * 0.5 + 0.28);
+    seqBox(seqGlass, seqGlassMat, SEQ_BW + 0.55, gh, 0.12, 0, gy, -(SEQ_BD * 0.5 + 0.28));
+    seqBox(seqGlass, seqGlassMat, 0.12, gh, SEQ_BD + 0.55, SEQ_BW * 0.5 + 0.28, gy, 0);
+    seqBox(seqGlass, seqGlassMat, 0.12, gh, SEQ_BD + 0.55, -(SEQ_BW * 0.5 + 0.28), gy, 0);
+  }
+  seqBuild.add(seqGlass);
+  seqGroups.push(seqGlass);
+  const seqWalls = new THREE.Group();
+  seqWalls.name = 'seq-walls';
+  seqWalls.visible = false;
+  {
+    const wh = seqFloorTop(5) - SEQ_BASE - 0.5;
+    const wy = SEQ_BASE + 0.12 + wh * 0.5;
+    seqBox(seqWalls, seqWallMat, 0.22, wh, SEQ_BD - 0.28, 0, wy, 0);
+    seqBox(seqWalls, seqWallMat, SEQ_BW - 0.28, wh, 0.22, 0, wy, 0.15);
+    seqBox(seqWalls, seqWallMat, 0.18, wh * 0.55, SEQ_BD * 0.42, 2.05, SEQ_BASE + 0.16 + wh * 0.28, -1.35);
+  }
+  seqBuild.add(seqWalls);
+  seqGroups.push(seqWalls);
+  const seqMep = new THREE.Group();
+  seqMep.name = 'seq-mep';
+  seqMep.visible = false;
+  seqPipe(seqMep, seqMepMat.water, 0.2, -5.15, 2.35, 1.15, 5.15, 2.35, 1.15);
+  seqPipe(seqMep, seqMepMat.water, 0.18, 2.15, 0.45, -1.25, 2.15, 6.7, -1.25);
+  seqPipe(seqMep, seqMepMat.hvac, 0.36, -1.4, 4.15, -4.35, -1.4, 4.15, 4.35);
+  seqPipe(seqMep, seqMepMat.hvac, 0.28, -2.2, 5.55, -1.55, 3.4, 5.55, -1.55);
+  seqPipe(seqMep, seqMepMat.elec, 0.13, -5.05, 6.35, 0.85, 5.05, 6.35, 0.85);
+  seqPipe(seqMep, seqMepMat.elec, 0.12, 2.15, 3.05, -3.45, 2.15, 3.05, 3.15);
+  seqBuild.add(seqMep);
+  seqGroups.push(seqMep);
+  const seqTower = new THREE.Group();
+  seqTower.name = 'seq-tower';
+  seqTower.visible = false;
+  {
+    const roofY = seqFloorTop(5);
+    const legH = 1.7;
+    const legs = [[-0.72, -0.72], [0.72, -0.72], [-0.72, 0.72], [0.72, 0.72]];
+    for (let i = 0; i < legs.length; i++) {
+      seqBox(seqTower, seqColMat, 0.12, legH, 0.12, legs[i][0], roofY + legH * 0.5, legs[i][1]);
+    }
+    const tank = new THREE.Mesh(seqCyl, seqMepMat.water);
+    tank.scale.set(1.05, 1.25, 1.05);
+    tank.position.set(0, roofY + legH + 0.62, 0);
+    seqTower.add(tank);
+    const cap = new THREE.Mesh(seqCyl, seqRoofMat);
+    cap.scale.set(1.15, 0.12, 1.15);
+    cap.position.set(0, roofY + legH + 1.28, 0);
+    seqTower.add(cap);
+  }
+  seqBuild.add(seqTower);
+  seqGroups.push(seqTower);
+
+  let seqPhase = 'off';
+  let seqStep = 0;
+  let seqStarted = false;
+  let seqStart = 0;
+  let seqHoldUntil = 0;
+  let seqCam = false;
+  let seqLabel = '';
+  let seqHint = '';
+  let seqWhiteOn = false;
+  let seqModelRequested = false;
+  function seqCamTarget() {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const far = aspect < 0.9;
+    wantX = far ? 16.5 : 12.5;
+    wantY = far ? 7.4 : 5.4;
+    wantZ = far ? 18.5 : 13.2;
+    wantLX = 0;
+    wantLY = far ? 4.0 : 3.5;
+    wantLZ = 0;
+  }
+  function placeSchoolModel(gltf) {
+    const root = gltf && (gltf.scene || (gltf.scenes && gltf.scenes[0]));
+    if (!root) return;
+    seqModelRoot.add(root);
+    const box = new THREE.Box3().setFromObject(root);
+    if (box.isEmpty()) return;
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const maxDim = Math.max(size.x, size.y, size.z);
+    if (!(maxDim > 0)) return;
+    const s = 11 / maxDim;
+    root.scale.setScalar(s);
+    const fitted = new THREE.Box3().setFromObject(root);
+    const center = new THREE.Vector3();
+    fitted.getCenter(center);
+    root.position.x -= center.x;
+    root.position.z -= center.z;
+    root.position.y -= fitted.min.y;
+    seqModelRoot.visible = true;
+  }
+  function loadSchoolModel() {
+    if (seqModelRequested) return;
+    seqModelRequested = true;
+    try {
+      const manager = new THREE.LoadingManager();
+      manager.itemStart = function () {};
+      manager.itemEnd = function () {};
+      manager.itemError = function () {};
+      const loader = new GLTFLoader(manager);
+      loader.load(
+        'models/school_simplified.glb',
+        (gltf) => { try { placeSchoolModel(gltf); } catch (err) {} },
+        undefined,
+        () => {}
+      );
+    } catch (err) {}
+  }
+  function applySeqStep(n) {
+    seqStep = n;
+    seqRoot.visible = true;
+    const showBuild = n < 10;
+    seqBuild.visible = showBuild;
+    for (let i = 0; i < seqGroups.length; i++) seqGroups[i].visible = showBuild && i < n;
+    seqLabel = SEQ_NAMES[n - 1];
+    seqHint = SEQ_HINTS[n - 1];
+    if (n === 10) {
+      seqWhiteOn = true;
+      seqLamp.visible = true;
+      seqWhite.color.setHex(0xffffff);
+      seqWhite.intensity = 2.4;
+      cityLight.color.setHex(0xffffff);
+      cityLight.intensity = 2.2;
+      loadSchoolModel();
+    }
+    document.body.dataset.seq = String(seqStep);
+    document.body.dataset.seqPhase = seqPhase;
+    okEl.textContent = seqLabel;
+    okEl.classList.add('show');
+    okUntil = performance.now() + 60000;
+    updateHud();
+  }
+  function startConstructionSequence() {
+    if (seqStarted) return;
+    seqStarted = true;
+    seqPhase = 'play';
+    seqCam = true;
+    seqStart = performance.now();
+    seqHoldUntil = 0;
+    document.body.dataset.seqPhase = seqPhase;
+    applySeqStep(1);
+    seqCamTarget();
+    camera.position.set(wantX, wantY, wantZ);
+    camera.lookAt(wantLX, wantLY, wantLZ);
+  }
+  function tickSequence(now) {
+    if (seqPhase === 'play') {
+      const elapsed = (now - seqStart) / 1000;
+      const step = Math.min(10, Math.floor(elapsed) + 1);
+      if (step !== seqStep) applySeqStep(step);
+      if (elapsed >= 10) {
+        seqPhase = 'hold';
+        seqHoldUntil = now + 1600;
+        document.body.dataset.seqPhase = seqPhase;
+      }
+    } else if (seqPhase === 'hold' && now >= seqHoldUntil) {
+      seqPhase = 'done';
+      seqCam = false;
+      seqWhiteOn = false;
+      seqLamp.visible = false;
+      seqWhite.intensity = 0;
+      document.body.dataset.seqPhase = seqPhase;
+      if (buildingLit) {
+        cityLight.color.setHex(0xb8fff6);
+        cityLight.intensity = 1.45;
+      } else {
+        cityLight.intensity = 0;
+        cityLight.color.setHex(0xb8fff6);
+      }
+      okUntil = 0;
+      okEl.classList.remove('show');
+      startBossFinale();
+    }
+    if (seqWhiteOn) {
+      const pulse = 2.05 + Math.sin(time * 5.5) * 0.4;
+      seqWhite.intensity = pulse;
+      cityLight.color.setHex(0xffffff);
+      cityLight.intensity = pulse;
+      seqLampBulb.scale.setScalar(0.92 + Math.sin(time * 7) * 0.08);
+    }
+  }
+  function maybeAdvanceFinale() {
+    if (seqPhase !== 'off' || bossPhase !== 'off') return;
+    if (pendingDone && tweens.length === 0 && cineT === 0) startConstructionSequence();
+  }
+
+  const FW3_MAX = 160;
+  const fw3Pos = new Float32Array(FW3_MAX * 3);
+  const fw3Col = new Float32Array(FW3_MAX * 3);
+  const fw3Geo = new THREE.BufferGeometry();
+  fw3Geo.setAttribute('position', new THREE.BufferAttribute(fw3Pos, 3));
+  fw3Geo.setAttribute('color', new THREE.BufferAttribute(fw3Col, 3));
+  const fw3Mat = new THREE.PointsMaterial({
+    size: 0.38,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+    fog: false,
+    sizeAttenuation: true,
+  });
+  const fw3Points = new THREE.Points(fw3Geo, fw3Mat);
+  fw3Points.visible = false;
+  fw3Points.frustumCulled = false;
+  scene.add(fw3Points);
+  const fw3 = [];
+  const FW3_PAL = [
+    [1, 0.85, 0.35],
+    [0.45, 0.95, 0.9],
+    [1, 0.45, 0.35],
+    [0.7, 0.75, 1],
+    [1, 1, 0.85],
+  ];
+  function spawnFw3Burst() {
+    if (fw3.length >= FW3_MAX) return;
+    const mobile = window.innerWidth < 820;
+    const n = mobile ? 22 : 36;
+    const pal = FW3_PAL[(Math.random() * FW3_PAL.length) | 0];
+    const cx = (Math.random() - 0.5) * 7;
+    const cy = 7.4 + Math.random() * 6.5;
+    const cz = (Math.random() - 0.5) * 7;
+    for (let i = 0; i < n && fw3.length < FW3_MAX; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const b = Math.acos(2 * Math.random() - 1);
+      const sp = 3.2 + Math.random() * 5.4;
+      fw3.push({
+        x: cx, y: cy, z: cz,
+        vx: Math.sin(b) * Math.cos(a) * sp,
+        vy: Math.cos(b) * sp,
+        vz: Math.sin(b) * Math.sin(a) * sp,
+        life: 0.7 + Math.random() * 0.55,
+        r: pal[0], g: pal[1], b: pal[2],
+      });
+    }
+    fw3Points.visible = true;
+  }
+  function tickFw3(dt) {
+    if (!fw3Points.visible && fw3.length === 0) return;
+    for (let i = fw3.length - 1; i >= 0; i--) {
+      const p = fw3[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        fw3.splice(i, 1);
+        continue;
+      }
+      p.vy -= 7.5 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+    }
+    const pos = fw3Pos;
+    const col = fw3Col;
+    for (let i = 0; i < FW3_MAX; i++) {
+      const p = fw3[i];
+      if (p) {
+        pos[i * 3] = p.x;
+        pos[i * 3 + 1] = p.y;
+        pos[i * 3 + 2] = p.z;
+        const fade = Math.max(0.15, Math.min(1, p.life * 1.8));
+        col[i * 3] = p.r * fade;
+        col[i * 3 + 1] = p.g * fade;
+        col[i * 3 + 2] = p.b * fade;
+      } else {
+        pos[i * 3] = 0;
+        pos[i * 3 + 1] = -99;
+        pos[i * 3 + 2] = 0;
+        col[i * 3] = 0;
+        col[i * 3 + 1] = 0;
+        col[i * 3 + 2] = 0;
+      }
+    }
+    fw3Geo.attributes.position.needsUpdate = true;
+    fw3Geo.attributes.color.needsUpdate = true;
+    fw3Points.visible = fw3.length > 0;
+  }
+
   const Y_UP = new THREE.Vector3(0, 1, 0);
   const _dir = new THREE.Vector3();
   const pipeUnit = new THREE.CylinderGeometry(1, 1, 1, 12);
@@ -1257,6 +1814,7 @@
 
   const tweens = [];
   function launchPart(i) {
+    playSfx('pickup');
     const m = parts[i];
     const isl = ISLANDS[i];
     m.visible = true;
@@ -1349,7 +1907,9 @@
   }
   function updateHud() {
     hudCount.textContent = '已組裝 ' + solvedN + '/10';
-    if (bossPhase === 'fight' || bossPhase === 'intro') {
+    if (seqPhase === 'play' || seqPhase === 'hold') {
+      hudNext.textContent = seqLabel;
+    } else if (bossPhase === 'fight' || bossPhase === 'intro') {
       hudNext.textContent = BOSS_COPY.hud(bossResolved, bossClashes.length);
     } else if (bossPhase === 'won') {
       hudNext.textContent = '已擊敗 BIM Boss';
@@ -1396,6 +1956,7 @@
       okEl.classList.add('show');
       okUntil = performance.now() + 1800;
     } else {
+      playSfx('error');
       okEl.classList.remove('show');
       warnEl.textContent = text;
       warnEl.classList.add('show');
@@ -1404,6 +1965,161 @@
       shakeT = 0.64;
     }
   }
+
+  let victoryOpen = false;
+  let fw2Raf = 0;
+  let fw2Bursts = [];
+  let fw2Parts = [];
+  let fw2Next = 0;
+  let fw2Running = false;
+  const FW2_PAL = ['#fff4b0', '#7ef0ea', '#ff7a6a', '#9db4ff', '#ffffff', '#f0a04b'];
+  function sizeVictoryFx() {
+    const w = Math.max(1, victoryEl.clientWidth || window.innerWidth);
+    const h = Math.max(1, victoryEl.clientHeight || window.innerHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (victoryFx.width !== Math.floor(w * dpr) || victoryFx.height !== Math.floor(h * dpr)) {
+      victoryFx.width = Math.floor(w * dpr);
+      victoryFx.height = Math.floor(h * dpr);
+      victoryFx.style.width = w + 'px';
+      victoryFx.style.height = h + 'px';
+    }
+    return { w, h, dpr };
+  }
+  function spawnFw2Burst(w, h, instant) {
+    const mobile = w < 820;
+    const capBursts = mobile ? 4 : 6;
+    if (fw2Bursts.length >= capBursts) return;
+    const x = w * (0.18 + Math.random() * 0.64);
+    const y = h * (0.18 + Math.random() * 0.38);
+    const color = FW2_PAL[(Math.random() * FW2_PAL.length) | 0];
+    const n = mobile ? 26 : 40;
+    fw2Bursts.push({ x, y, color, t: instant ? 0.2 : 0, life: 0.55 + Math.random() * 0.2 });
+    const sx = x;
+    const sy = h + 8;
+    // rocket already accounted via burst t; also seed explosion particles after short delay in tick
+    fw2Bursts[fw2Bursts.length - 1].sx = sx;
+    fw2Bursts[fw2Bursts.length - 1].sy = sy;
+    fw2Bursts[fw2Bursts.length - 1].exploded = false;
+    fw2Bursts[fw2Bursts.length - 1].n = n;
+  }
+  function explodeFw2(b) {
+    if (b.exploded) return;
+    b.exploded = true;
+    const mobile = (victoryEl.clientWidth || window.innerWidth) < 820;
+    const cap = mobile ? 140 : 220;
+    for (let i = 0; i < b.n && fw2Parts.length < cap; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const sp = 70 + Math.random() * 220;
+      fw2Parts.push({
+        x: b.x, y: b.y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp,
+        life: 0.7 + Math.random() * 0.5,
+        max: 1,
+        color: b.color,
+        size: 1.4 + Math.random() * 2.2,
+      });
+    }
+  }
+  function tickFw2(now) {
+    if (!fw2Running) return;
+    const { w, h, dpr } = sizeVictoryFx();
+    const ctx = victoryFx.getContext('2d');
+    if (!ctx) { fw2Raf = 0; return; }
+    if (!tickFw2.prev) tickFw2.prev = now;
+    let dt = (now - tickFw2.prev) / 1000;
+    tickFw2.prev = now;
+    if (dt > 0.05) dt = 0.05;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (victoryOpen && now >= fw2Next) {
+      spawnFw2Burst(w, h, false);
+      spawnFw3Burst();
+      const gentle = now - (tickFw2.started || now) > 3200;
+      fw2Next = now + (gentle ? 700 + Math.random() * 700 : 280 + Math.random() * 380);
+    }
+    for (let i = fw2Bursts.length - 1; i >= 0; i--) {
+      const b = fw2Bursts[i];
+      b.t += dt;
+      const u = Math.min(1, b.t / 0.55);
+      const rx = b.sx + (b.x - b.sx) * u;
+      const ry = b.sy + (b.y - b.sy) * u;
+      if (!b.exploded) {
+        ctx.beginPath();
+        ctx.fillStyle = b.color;
+        ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        if (u >= 1) explodeFw2(b);
+      }
+      if (b.exploded && b.t > 1.2) fw2Bursts.splice(i, 1);
+    }
+    for (let i = fw2Parts.length - 1; i >= 0; i--) {
+      const p = fw2Parts[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        fw2Parts.splice(i, 1);
+        continue;
+      }
+      p.vy += 140 * dt;
+      p.vx *= 0.99;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.6));
+      ctx.beginPath();
+      ctx.fillStyle = p.color;
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (!victoryOpen && fw2Bursts.length === 0 && fw2Parts.length === 0) {
+      fw2Running = false;
+      fw2Raf = 0;
+      tickFw2.prev = 0;
+      ctx.clearRect(0, 0, w, h);
+      return;
+    }
+    fw2Raf = requestAnimationFrame(tickFw2);
+  }
+  function startFireworks() {
+    fw2Bursts = [];
+    fw2Parts = [];
+    tickFw2.prev = 0;
+    tickFw2.started = performance.now();
+    fw2Next = 0;
+    fw2Running = true;
+    sizeVictoryFx();
+    const w = victoryEl.clientWidth || window.innerWidth;
+    const h = victoryEl.clientHeight || window.innerHeight;
+    spawnFw2Burst(w, h, true);
+    spawnFw2Burst(w, h, false);
+    spawnFw3Burst();
+    spawnFw3Burst();
+    if (!fw2Raf) fw2Raf = requestAnimationFrame(tickFw2);
+  }
+  function stopFireworks() {
+    victoryOpen = false;
+    fw2Bursts = [];
+    // let remaining 3D particles fade; stop new 2D launches
+    if (!fw2Running) return;
+    // tickFw2 will exit once particles drain
+  }
+  function showVictory() {
+    if (victoryEl.classList.contains('open')) return;
+    victoryOpen = true;
+    doneShown = true;
+    okEl.classList.remove('show');
+    okUntil = 0;
+    doneEl.classList.remove('open');
+    victoryEl.classList.add('open');
+    playSfx('success');
+    startFireworks();
+  }
+  function hideVictory() {
+    victoryEl.classList.remove('open');
+    stopFireworks();
+  }
+  document.getElementById('victory-close').addEventListener('click', hideVictory);
+
   function startBossFinale() {
     if (bossPhase !== 'off') return;
     bossPhase = 'intro';
@@ -1447,6 +2163,7 @@
       p.capB.position.y += lift;
     }
     const copy = BOSS_COPY.clashes.find((c) => c.id === id);
+    playSfx('success');
     showBossToast(true, copy ? copy.ok : '已排除碰撞');
     refreshBossPanel();
     updateHud();
@@ -1468,10 +2185,7 @@
     doneBody.textContent = BOSS_COPY.defeatedBody;
     setTimeout(() => {
       if (bossPhase !== 'won') return;
-      okEl.classList.remove('show');
-      okUntil = 0;
-      doneShown = true;
-      doneEl.classList.add('open');
+      showVictory();
     }, 1100);
   }
   function tryBossClick(ev) {
@@ -1539,6 +2253,7 @@
       arrow.visible = false;
       active = -1;
       pendingDone = true;
+      lightUpBuilding();
       startCine(i, -1);
     }
     updateHud();
@@ -1562,10 +2277,12 @@
   function choose(opt, btn) {
     if (!quizOpen) return;
     if (opt === QUIZ[active].answer) {
+      playSfx('success');
       quizOpen = false;
       quizEl.classList.remove('open');
       onCorrect();
     } else {
+      playSfx('error');
       btn.classList.add('bad');
       warnEl.classList.add('show');
       flashEl.classList.add('show');
@@ -1582,7 +2299,7 @@
   });
 
   function movementLocked() {
-    return quizOpen || cineT > 0 || doneEl.classList.contains('open');
+    return quizOpen || cineT > 0 || seqPhase === 'play' || seqPhase === 'hold' || doneEl.classList.contains('open') || victoryEl.classList.contains('open');
   }
   function updateBasis() {
     fx = -Math.sin(yaw);
@@ -1716,6 +2433,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.25 : 1.5));
     renderer.setSize(w, h);
     sizeMap();
+    if (victoryEl.classList.contains('open')) sizeVictoryFx();
   }
   window.addEventListener('resize', onResize);
 
@@ -1794,6 +2512,7 @@
     last = now;
     if (dt > 0.05) dt = 0.05;
     time += dt;
+    tickSequence(now);
 
     if (warnUntil && now > warnUntil) {
       warnUntil = 0;
@@ -1897,6 +2616,10 @@
       b.visible = b.userData.g > 0.02;
     }
     tickTweens(dt);
+    tickFw3(dt);
+    if (!seqWhiteOn && buildingLit) {
+      cityLight.intensity = 1.35 + Math.sin(time * 2.1) * 0.18;
+    }
 
     if (bossRoot.visible && bossPhase !== 'off') {
       bossScaleT += dt;
@@ -1937,12 +2660,13 @@
           aimIsland = -1;
         }
         if (bossPhase === 'intro') bossPhase = 'fight';
-        if (pendingDone && tweens.length === 0) showDone();
+        if (pendingDone && tweens.length === 0) maybeAdvanceFinale();
       }
     } else {
       computeFollow();
-      if (pendingDone && tweens.length === 0) showDone();
+      if (pendingDone && tweens.length === 0) maybeAdvanceFinale();
     }
+    if (seqCam) seqCamTarget();
     const ck = 1 - Math.exp(-4.8 * dt);
     camera.position.x += (wantX - camera.position.x) * ck;
     camera.position.y += (wantY - camera.position.y) * ck;
@@ -1959,7 +2683,8 @@
     }
 
     let nextHint;
-    if (bossPhase === 'won' && doneEl.classList.contains('open')) nextHint = BOSS_COPY.defeatedHint;
+    if (seqPhase === 'play' || seqPhase === 'hold') nextHint = seqHint;
+    else if (bossPhase === 'won' && doneEl.classList.contains('open')) nextHint = BOSS_COPY.defeatedHint;
     else if (bossPhase === 'won') nextHint = BOSS_COPY.defeatedHint;
     else if (bossPhase === 'intro' || (bossPhase === 'fight' && cineT > 0)) nextHint = BOSS_COPY.introHint;
     else if (bossPhase === 'fight') nextHint = BOSS_COPY.fightHint;
@@ -1971,7 +2696,8 @@
     setHint(nextHint);
 
     let st = 'play';
-    if (doneEl.classList.contains('open')) st = 'done';
+    if (seqPhase === 'play' || seqPhase === 'hold') st = 'seq';
+    else if (doneEl.classList.contains('open')) st = 'done';
     else if (bossPhase === 'fight') st = 'boss';
     else if (bossPhase === 'intro') st = 'boss-intro';
     else if (bossPhase === 'won') st = 'boss-win';
@@ -1987,7 +2713,7 @@
     }
     requestAnimationFrame(frame);
   }
-  if (DEBUG_BOSS) {
+  function assembleAllForDebug() {
     for (let i = 0; i < 10; i++) {
       ISLANDS[i].unlocked = true;
       ISLANDS[i].solved = true;
@@ -2014,14 +2740,74 @@
     computeFollow();
     camera.position.set(wantX, wantY, wantZ);
     camera.lookAt(wantLX, wantLY, wantLZ);
-    startBossFinale();
+    lightUpBuilding();
+  }
+  function applyDefeatedBossVisuals() {
+    bossPhase = 'won';
+    pendingDone = false;
+    cineT = 0;
+    bossRoot.visible = true;
+    bossRoot.scale.setScalar(1);
+    bossScaleT = 2;
+    bossResolved = bossClashes.length;
+    for (let i = 0; i < bossClashes.length; i++) {
+      const rec = bossClashes[i];
+      rec.resolved = true;
+      rec.marker.visible = false;
+      rec.markHit.visible = false;
+    }
+    for (let i = 0; i < bossPipeMeshes.length; i++) {
+      const p = bossPipeMeshes[i];
+      if (!p.pick || p.pick.kind !== 'clash') continue;
+      p.mesh.material = MEP_FIXED[p.sys];
+      p.capA.material = MEP_FIXED[p.sys];
+      p.capB.material = MEP_FIXED[p.sys];
+    }
+    coreMat.color.setHex(0x1a4a44);
+    coreMat.emissive.setHex(0x1ec9b0);
+    knotMat.color.setHex(0x2a6a62);
+    knotMat.emissive.setHex(0x0a3d38);
+    bossLight.color.setHex(0x66ffdd);
+    bossLight.intensity = 0.8;
+    bossPanel.classList.add('open');
+    refreshBossPanel();
+    updateHud();
+  }
+  if (DEBUG_BOSS || DEBUG_WIN) {
+    assembleAllForDebug();
     window.__BOSS_DEBUG = {
       phase: () => bossPhase,
       resolved: () => bossResolved,
       resolve: (id) => resolveClash(id),
       wrong: () => showBossToast(false, BOSS_COPY.wrong),
+      victory: () => showVictory(),
+      hideVictory: () => hideVictory(),
+    };
+    window.__FINALE_DEBUG = {
+      light: () => lightUpBuilding(),
+      victory: () => showVictory(),
+      hideVictory: () => hideVictory(),
+      lit: () => buildingLit,
+      play: (name) => playSfx(name),
     };
   }
+  if (DEBUG_WIN) {
+    applyDefeatedBossVisuals();
+    showVictory();
+  } else if (DEBUG_BOSS) {
+    startBossFinale();
+  } else if (DEBUG_SEQ) {
+    boy.position.set(12, 0, 18);
+    yaw = Math.atan2(-boy.position.x, -boy.position.z);
+    boy.rotation.y = yaw;
+    updateBasis();
+    startConstructionSequence();
+  }
+  window.__SEQ_DEBUG = {
+    step: () => seqStep,
+    phase: () => seqPhase,
+    label: () => seqLabel,
+  };
 
   requestAnimationFrame(frame);
   </script>
