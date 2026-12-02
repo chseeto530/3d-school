@@ -386,6 +386,77 @@
     }
     #victory-close:active { filter: brightness(1.08); }
 
+    #seq-panel {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(420px, calc(100vw - 320px));
+      padding: 8px 14px 9px;
+      border-radius: 12px;
+      background: rgba(10, 22, 40, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+      color: #ffffff;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.18s ease, visibility 0.18s ease;
+    }
+    #seq-panel.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    #seq-kicker {
+      margin: 0 0 2px;
+      color: #9ff6ee;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+    #seq-label {
+      margin: 0;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.35;
+    }
+    #seq-done {
+      position: fixed;
+      left: 50%;
+      top: 42%;
+      transform: translate(-50%, -50%);
+      z-index: 50;
+      padding: 16px 28px;
+      border-radius: 16px;
+      background: rgba(10, 22, 40, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5), 0 0 40px rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: clamp(22px, 6vw, 32px);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+    #seq-done.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    @media (max-width: 840px) {
+      #seq-panel {
+        top: 104px;
+        left: 10px;
+        right: 10px;
+        transform: none;
+        width: auto;
+      }
+    }
   </style>
   <script>console.info('isl9');</script>
 </head>
@@ -428,16 +499,23 @@
     </div>
   </div>
 
+  <aside id="seq-panel" aria-live="polite">
+    <p id="seq-kicker">4D 施工時間軸</p>
+    <p id="seq-label">1/10 · 1F 結構</p>
+  </aside>
+  <div id="seq-done" role="status">🏆 竣工！</div>
+
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
     }
   }
   </script>
   <script type="module">
   import * as THREE from 'three';
-  import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+  import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   const QUIZ = [
     {
@@ -655,6 +733,9 @@
   const knobEl = document.getElementById('joy-knob');
   const victoryEl = document.getElementById('victory');
   const victoryFx = document.getElementById('victory-fx');
+  const seqPanel = document.getElementById('seq-panel');
+  const seqLabel = document.getElementById('seq-label');
+  const seqDoneEl = document.getElementById('seq-done');
 
   const coarse0 = matchMedia('(pointer: coarse)').matches || window.innerWidth < 820;
   const renderer = new THREE.WebGLRenderer({
@@ -1218,332 +1299,6 @@
     cityLight.color.setHex(0xb8fff6);
   }
 
-
-  const SEQ_NAMES = [
-    '1F 結構',
-    '2F 結構',
-    '3F 結構',
-    '4F 結構',
-    '5F 結構封頂',
-    '外牆幕牆',
-    '室內間隔',
-    '機電管線',
-    '天面水箱',
-    '🏆 竣工！',
-  ];
-  const SEQ_HINTS = [
-    '4D · 1/10 1F 結構（基礎、柱、樓板）',
-    '4D · 2/10 2F 結構（柱、樓板）',
-    '4D · 3/10 3F 結構（柱、樓板）',
-    '4D · 4/10 4F 結構（柱、樓板）',
-    '4D · 5/10 5F 結構封頂',
-    '4D · 6/10 外牆幕牆',
-    '4D · 7/10 室內間隔',
-    '4D · 8/10 機電管線（藍給排水、黃風管、紅電氣）',
-    '4D · 9/10 天面水箱',
-    '🏆 竣工！',
-  ];
-  const seqRoot = new THREE.Group();
-  seqRoot.name = 'seq4d';
-  seqRoot.visible = false;
-  scene.add(seqRoot);
-  const seqBuild = new THREE.Group();
-  seqRoot.add(seqBuild);
-  const seqModelRoot = new THREE.Group();
-  seqModelRoot.name = 'schoolSimplified';
-  seqModelRoot.visible = false;
-  seqRoot.add(seqModelRoot);
-  const seqWhite = new THREE.PointLight(0xffffff, 0, 36, 1.4);
-  seqWhite.position.set(0, 7.2, 2.2);
-  seqRoot.add(seqWhite);
-  const seqLamp = new THREE.Group();
-  seqLamp.visible = false;
-  const seqLampBulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.55, 12, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })
-  );
-  seqLampBulb.position.set(0, 9.6, 0);
-  const seqLampBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.35, 2.4, 8.2, 8, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false,
-      side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending,
-    })
-  );
-  seqLampBeam.position.set(0, 5.4, 0);
-  const seqLampPool = new THREE.Mesh(
-    new THREE.CircleGeometry(6.4, 20),
-    new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, fog: false,
-    })
-  );
-  seqLampPool.rotation.x = -Math.PI / 2;
-  seqLampPool.position.y = 0.06;
-  seqLamp.add(seqLampBulb, seqLampBeam, seqLampPool);
-  seqRoot.add(seqLamp);
-
-  const seqColMat = new THREE.MeshLambertMaterial({ color: 0xb0b7bf, flatShading: true });
-  const seqSlabMat = new THREE.MeshLambertMaterial({ color: 0x6e767e, flatShading: true });
-  const seqFoundMat = new THREE.MeshLambertMaterial({ color: 0x4a5158, flatShading: true });
-  const seqRoofMat = new THREE.MeshLambertMaterial({ color: 0x8b939b, flatShading: true });
-  const seqGlassMat = new THREE.MeshBasicMaterial({
-    color: 0x3ecfc4, transparent: true, opacity: 0.34, depthWrite: false,
-    side: THREE.DoubleSide, fog: false,
-  });
-  const seqWallMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
-  const seqMepMat = {
-    water: new THREE.MeshLambertMaterial({ color: 0x2f6bff, emissive: 0x143088, flatShading: true }),
-    hvac: new THREE.MeshLambertMaterial({ color: 0xf0d000, emissive: 0x6a5800, flatShading: true }),
-    elec: new THREE.MeshLambertMaterial({ color: 0xe03333, emissive: 0x5a0808, flatShading: true }),
-  };
-  const seqCyl = new THREE.CylinderGeometry(1, 1, 1, 6);
-  const SEQ_FH = 1.58;
-  const SEQ_BASE = 0.3;
-  const SEQ_BW = 8.2;
-  const SEQ_BD = 6.4;
-  function seqFloorTop(level) { return SEQ_BASE + level * SEQ_FH; }
-  function seqBox(parent, mat, w, h, d, x, y, z) {
-    const m = new THREE.Mesh(unitBox, mat);
-    m.scale.set(w, h, d);
-    m.position.set(x, y, z);
-    parent.add(m);
-    return m;
-  }
-  function seqPipe(parent, mat, r, ax, ay, az, bx, by, bz) {
-    const mesh = new THREE.Mesh(seqCyl, mat);
-    const dir = new THREE.Vector3(bx - ax, by - ay, bz - az);
-    const len = Math.max(0.05, dir.length());
-    mesh.position.set((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5);
-    mesh.scale.set(r, len, r);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.multiplyScalar(1 / len));
-    parent.add(mesh);
-    return mesh;
-  }
-  const SEQ_COLS = [
-    [-3.15, -2.35], [3.15, -2.35], [-3.15, 2.35], [3.15, 2.35],
-    [0, -2.35], [0, 2.35], [-3.15, 0], [3.15, 0],
-  ];
-  function seqAddLevel(group, level, roof) {
-    const y0 = level === 1 ? SEQ_BASE : seqFloorTop(level - 1);
-    const y1 = seqFloorTop(level);
-    const slabH = roof ? 0.34 : 0.2;
-    const colH = Math.max(0.4, y1 - y0 - slabH);
-    const colY = y0 + colH * 0.5;
-    for (let i = 0; i < SEQ_COLS.length; i++) {
-      seqBox(group, seqColMat, 0.42, colH, 0.42, SEQ_COLS[i][0], colY, SEQ_COLS[i][1]);
-    }
-    seqBox(group, roof ? seqRoofMat : seqSlabMat, SEQ_BW, slabH, SEQ_BD, 0, y1 - slabH * 0.5, 0);
-  }
-  const seqGroups = [];
-  for (let level = 1; level <= 5; level++) {
-    const g = new THREE.Group();
-    g.name = 'seq-floor-' + level;
-    g.visible = false;
-    if (level === 1) seqBox(g, seqFoundMat, SEQ_BW + 1.15, 0.24, SEQ_BD + 1.05, 0, 0.16, 0);
-    seqAddLevel(g, level, level === 5);
-    if (level === 5) {
-      const top = seqFloorTop(5);
-      seqBox(g, seqRoofMat, SEQ_BW + 0.3, 0.16, 0.16, 0, top + 0.12, SEQ_BD * 0.5);
-      seqBox(g, seqRoofMat, SEQ_BW + 0.3, 0.16, 0.16, 0, top + 0.12, -SEQ_BD * 0.5);
-      seqBox(g, seqRoofMat, 0.16, 0.16, SEQ_BD, SEQ_BW * 0.5, top + 0.12, 0);
-      seqBox(g, seqRoofMat, 0.16, 0.16, SEQ_BD, -SEQ_BW * 0.5, top + 0.12, 0);
-    }
-    seqBuild.add(g);
-    seqGroups.push(g);
-  }
-  const seqGlass = new THREE.Group();
-  seqGlass.name = 'seq-glass';
-  seqGlass.visible = false;
-  {
-    const gh = seqFloorTop(5) - SEQ_BASE;
-    const gy = SEQ_BASE + gh * 0.5;
-    seqBox(seqGlass, seqGlassMat, SEQ_BW + 0.55, gh, 0.12, 0, gy, SEQ_BD * 0.5 + 0.28);
-    seqBox(seqGlass, seqGlassMat, SEQ_BW + 0.55, gh, 0.12, 0, gy, -(SEQ_BD * 0.5 + 0.28));
-    seqBox(seqGlass, seqGlassMat, 0.12, gh, SEQ_BD + 0.55, SEQ_BW * 0.5 + 0.28, gy, 0);
-    seqBox(seqGlass, seqGlassMat, 0.12, gh, SEQ_BD + 0.55, -(SEQ_BW * 0.5 + 0.28), gy, 0);
-  }
-  seqBuild.add(seqGlass);
-  seqGroups.push(seqGlass);
-  const seqWalls = new THREE.Group();
-  seqWalls.name = 'seq-walls';
-  seqWalls.visible = false;
-  {
-    const wh = seqFloorTop(5) - SEQ_BASE - 0.5;
-    const wy = SEQ_BASE + 0.12 + wh * 0.5;
-    seqBox(seqWalls, seqWallMat, 0.22, wh, SEQ_BD - 0.28, 0, wy, 0);
-    seqBox(seqWalls, seqWallMat, SEQ_BW - 0.28, wh, 0.22, 0, wy, 0.15);
-    seqBox(seqWalls, seqWallMat, 0.18, wh * 0.55, SEQ_BD * 0.42, 2.05, SEQ_BASE + 0.16 + wh * 0.28, -1.35);
-  }
-  seqBuild.add(seqWalls);
-  seqGroups.push(seqWalls);
-  const seqMep = new THREE.Group();
-  seqMep.name = 'seq-mep';
-  seqMep.visible = false;
-  seqPipe(seqMep, seqMepMat.water, 0.2, -5.15, 2.35, 1.15, 5.15, 2.35, 1.15);
-  seqPipe(seqMep, seqMepMat.water, 0.18, 2.15, 0.45, -1.25, 2.15, 6.7, -1.25);
-  seqPipe(seqMep, seqMepMat.hvac, 0.36, -1.4, 4.15, -4.35, -1.4, 4.15, 4.35);
-  seqPipe(seqMep, seqMepMat.hvac, 0.28, -2.2, 5.55, -1.55, 3.4, 5.55, -1.55);
-  seqPipe(seqMep, seqMepMat.elec, 0.13, -5.05, 6.35, 0.85, 5.05, 6.35, 0.85);
-  seqPipe(seqMep, seqMepMat.elec, 0.12, 2.15, 3.05, -3.45, 2.15, 3.05, 3.15);
-  seqBuild.add(seqMep);
-  seqGroups.push(seqMep);
-  const seqTower = new THREE.Group();
-  seqTower.name = 'seq-tower';
-  seqTower.visible = false;
-  {
-    const roofY = seqFloorTop(5);
-    const legH = 1.7;
-    const legs = [[-0.72, -0.72], [0.72, -0.72], [-0.72, 0.72], [0.72, 0.72]];
-    for (let i = 0; i < legs.length; i++) {
-      seqBox(seqTower, seqColMat, 0.12, legH, 0.12, legs[i][0], roofY + legH * 0.5, legs[i][1]);
-    }
-    const tank = new THREE.Mesh(seqCyl, seqMepMat.water);
-    tank.scale.set(1.05, 1.25, 1.05);
-    tank.position.set(0, roofY + legH + 0.62, 0);
-    seqTower.add(tank);
-    const cap = new THREE.Mesh(seqCyl, seqRoofMat);
-    cap.scale.set(1.15, 0.12, 1.15);
-    cap.position.set(0, roofY + legH + 1.28, 0);
-    seqTower.add(cap);
-  }
-  seqBuild.add(seqTower);
-  seqGroups.push(seqTower);
-
-  let seqPhase = 'off';
-  let seqStep = 0;
-  let seqStarted = false;
-  let seqStart = 0;
-  let seqHoldUntil = 0;
-  let seqCam = false;
-  let seqLabel = '';
-  let seqHint = '';
-  let seqWhiteOn = false;
-  let seqModelRequested = false;
-  function seqCamTarget() {
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    const far = aspect < 0.9;
-    wantX = far ? 16.5 : 12.5;
-    wantY = far ? 7.4 : 5.4;
-    wantZ = far ? 18.5 : 13.2;
-    wantLX = 0;
-    wantLY = far ? 4.0 : 3.5;
-    wantLZ = 0;
-  }
-  function placeSchoolModel(gltf) {
-    const root = gltf && (gltf.scene || (gltf.scenes && gltf.scenes[0]));
-    if (!root) return;
-    seqModelRoot.add(root);
-    const box = new THREE.Box3().setFromObject(root);
-    if (box.isEmpty()) return;
-    const size = new THREE.Vector3();
-    box.getSize(size);
-    const maxDim = Math.max(size.x, size.y, size.z);
-    if (!(maxDim > 0)) return;
-    const s = 11 / maxDim;
-    root.scale.setScalar(s);
-    const fitted = new THREE.Box3().setFromObject(root);
-    const center = new THREE.Vector3();
-    fitted.getCenter(center);
-    root.position.x -= center.x;
-    root.position.z -= center.z;
-    root.position.y -= fitted.min.y;
-    seqModelRoot.visible = true;
-  }
-  function loadSchoolModel() {
-    if (seqModelRequested) return;
-    seqModelRequested = true;
-    try {
-      const manager = new THREE.LoadingManager();
-      manager.itemStart = function () {};
-      manager.itemEnd = function () {};
-      manager.itemError = function () {};
-      const loader = new GLTFLoader(manager);
-      loader.load(
-        'models/school_simplified.glb',
-        (gltf) => { try { placeSchoolModel(gltf); } catch (err) {} },
-        undefined,
-        () => {}
-      );
-    } catch (err) {}
-  }
-  function applySeqStep(n) {
-    seqStep = n;
-    seqRoot.visible = true;
-    const showBuild = n < 10;
-    seqBuild.visible = showBuild;
-    for (let i = 0; i < seqGroups.length; i++) seqGroups[i].visible = showBuild && i < n;
-    seqLabel = SEQ_NAMES[n - 1];
-    seqHint = SEQ_HINTS[n - 1];
-    if (n === 10) {
-      seqWhiteOn = true;
-      seqLamp.visible = true;
-      seqWhite.color.setHex(0xffffff);
-      seqWhite.intensity = 2.4;
-      cityLight.color.setHex(0xffffff);
-      cityLight.intensity = 2.2;
-      loadSchoolModel();
-    }
-    document.body.dataset.seq = String(seqStep);
-    document.body.dataset.seqPhase = seqPhase;
-    okEl.textContent = seqLabel;
-    okEl.classList.add('show');
-    okUntil = performance.now() + 60000;
-    updateHud();
-  }
-  function startConstructionSequence() {
-    if (seqStarted) return;
-    seqStarted = true;
-    seqPhase = 'play';
-    seqCam = true;
-    seqStart = performance.now();
-    seqHoldUntil = 0;
-    document.body.dataset.seqPhase = seqPhase;
-    applySeqStep(1);
-    seqCamTarget();
-    camera.position.set(wantX, wantY, wantZ);
-    camera.lookAt(wantLX, wantLY, wantLZ);
-  }
-  function tickSequence(now) {
-    if (seqPhase === 'play') {
-      const elapsed = (now - seqStart) / 1000;
-      const step = Math.min(10, Math.floor(elapsed) + 1);
-      if (step !== seqStep) applySeqStep(step);
-      if (elapsed >= 10) {
-        seqPhase = 'hold';
-        seqHoldUntil = now + 1600;
-        document.body.dataset.seqPhase = seqPhase;
-      }
-    } else if (seqPhase === 'hold' && now >= seqHoldUntil) {
-      seqPhase = 'done';
-      seqCam = false;
-      seqWhiteOn = false;
-      seqLamp.visible = false;
-      seqWhite.intensity = 0;
-      document.body.dataset.seqPhase = seqPhase;
-      if (buildingLit) {
-        cityLight.color.setHex(0xb8fff6);
-        cityLight.intensity = 1.45;
-      } else {
-        cityLight.intensity = 0;
-        cityLight.color.setHex(0xb8fff6);
-      }
-      okUntil = 0;
-      okEl.classList.remove('show');
-      startBossFinale();
-    }
-    if (seqWhiteOn) {
-      const pulse = 2.05 + Math.sin(time * 5.5) * 0.4;
-      seqWhite.intensity = pulse;
-      cityLight.color.setHex(0xffffff);
-      cityLight.intensity = pulse;
-      seqLampBulb.scale.setScalar(0.92 + Math.sin(time * 7) * 0.08);
-    }
-  }
-  function maybeAdvanceFinale() {
-    if (seqPhase !== 'off' || bossPhase !== 'off') return;
-    if (pendingDone && tweens.length === 0 && cineT === 0) startConstructionSequence();
-  }
-
   const FW3_MAX = 160;
   const fw3Pos = new Float32Array(FW3_MAX * 3);
   const fw3Col = new Float32Array(FW3_MAX * 3);
@@ -1642,9 +1397,9 @@
     transparent: true, opacity: 0, depthWrite: false, fog: false,
   });
   const MEP_MAT = {
-    water: new THREE.MeshLambertMaterial({ color: 0x2f6bff, emissive: 0x143088, flatShading: true }),
-    hvac: new THREE.MeshLambertMaterial({ color: 0xf0d000, emissive: 0x6a5800, flatShading: true }),
-    elec: new THREE.MeshLambertMaterial({ color: 0xe03333, emissive: 0x5a0808, flatShading: true }),
+    water: new THREE.MeshLambertMaterial({ color: 0x2f6bff, emissive: 0x1a3aaa, flatShading: true }),
+    hvac: new THREE.MeshLambertMaterial({ color: 0xffd400, emissive: 0x7a5a00, flatShading: true }),
+    elec: new THREE.MeshLambertMaterial({ color: 0xff2a2a, emissive: 0x7a0a0a, flatShading: true }),
     steel: new THREE.MeshLambertMaterial({ color: 0x4a5560, emissive: 0x15181c, flatShading: true }),
   };
   const MEP_FIXED = {
@@ -1813,6 +1568,488 @@
   addClean('water', 0.26, 4.8, 1.4, -5.0, 4.8, 1.4, 2.0);
 
   const tweens = [];
+
+  const SEQ_LABELS = [
+    '1F 結構',
+    '2F 結構',
+    '3F 結構',
+    '4F 結構',
+    '5F 結構與封頂',
+    '外牆與幕牆',
+    '內部間隔牆',
+    'MEP 機電管線',
+    '天台機電設備',
+    '竣工',
+  ];
+  const SQW = 11.2;
+  const SQD = 8.6;
+  const SQFH = 2.08;
+  const SQFOUND_H = 0.42;
+  const SQSLAB = 0.2;
+  const SQBASE = 0.08;
+  const SQ_COL_XS = [-4.5, 0, 4.5];
+  const SQ_COL_ZS = [-3.25, 0, 3.25];
+  function seqFloorTop(level) {
+    return SQBASE + SQFOUND_H + level * SQFH;
+  }
+  const seqMat = {
+    foundation: new THREE.MeshLambertMaterial({ color: 0x6a7178, emissive: 0x16181a, flatShading: true }),
+    column: new THREE.MeshLambertMaterial({ color: 0xa8b0b8, emissive: 0x1c1e22, flatShading: true }),
+    slab: new THREE.MeshLambertMaterial({ color: 0xc8cfd6, emissive: 0x202428, flatShading: true }),
+    roof: new THREE.MeshLambertMaterial({ color: 0x8e959e, emissive: 0x181a1c, flatShading: true }),
+    glassB: new THREE.MeshLambertMaterial({
+      color: 0x1e8cff, emissive: 0x0a3c70, transparent: true, opacity: 0.36,
+      depthWrite: false, side: THREE.DoubleSide, flatShading: true,
+    }),
+    glassG: new THREE.MeshLambertMaterial({
+      color: 0x2ee087, emissive: 0x0a5530, transparent: true, opacity: 0.34,
+      depthWrite: false, side: THREE.DoubleSide, flatShading: true,
+    }),
+    wall: new THREE.MeshLambertMaterial({ color: 0xf4f5f7, emissive: 0x2a2a2c, flatShading: true }),
+    water: new THREE.MeshLambertMaterial({ color: 0x2f6bff, emissive: 0x143088, flatShading: true }),
+    hvac: new THREE.MeshLambertMaterial({ color: 0xf0d000, emissive: 0x6a5800, flatShading: true }),
+    elec: new THREE.MeshLambertMaterial({ color: 0xe03333, emissive: 0x5a0808, flatShading: true }),
+    tower: new THREE.MeshLambertMaterial({ color: 0x8a93a0, emissive: 0x1a1c1e, flatShading: true }),
+    tank: new THREE.MeshLambertMaterial({ color: 0x4a7ab8, emissive: 0x123056, flatShading: true }),
+    plant: new THREE.MeshLambertMaterial({ color: 0x6d7580, emissive: 0x16181a, flatShading: true }),
+    glow: new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    }),
+  };
+  seqMat.glassB.userData.glass = true;
+  seqMat.glassG.userData.glass = true;
+  seqMat.glow.userData.glass = true;
+  for (const k in seqMat) seqMat[k].userData.baseOpacity = seqMat[k].opacity;
+  const seqGeos = [];
+  function seqGeo(g) { seqGeos.push(g); return g; }
+  const seqBox = seqGeo(new THREE.BoxGeometry(1, 1, 1));
+  const seqCyl = seqGeo(new THREE.CylinderGeometry(1, 1, 1, 8));
+  const seqCyl12 = seqGeo(new THREE.CylinderGeometry(1, 1, 1, 12));
+  const seqSphere = seqGeo(new THREE.SphereGeometry(1, 16, 12));
+  const seqCone = seqGeo(new THREE.ConeGeometry(1, 1, 10));
+
+  const seqRoot = new THREE.Group();
+  seqRoot.name = 'seq4d';
+  scene.add(seqRoot);
+  const seqStepGroups = [];
+  const seqAnims = [];
+  let seqPhase = 'off';
+  let seqStep = 0;
+  let seqTimer = 0;
+  let seqComplete = false;
+  let seqPaused = false;
+  let seqDisposed = false;
+  let seqSchool = null;
+  let seqGlow = null;
+  let seqGlowLight = null;
+  let seqLoadStarted = false;
+
+  function seqCloneMat(mat) {
+    const m = mat.clone();
+    m.userData.baseOpacity = mat.userData.baseOpacity;
+    m.userData.glass = mat.userData.glass;
+    m.userData.seqClone = true;
+    return m;
+  }
+  function seqAddBox(group, mat, w, h, d, x, y, z) {
+    const mesh = new THREE.Mesh(seqBox, seqCloneMat(mat));
+    mesh.scale.set(w, h, d);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  }
+  function seqAddCyl(group, mat, rTop, rBot, h, x, y, z, geo) {
+    const mesh = new THREE.Mesh(geo || seqCyl, seqCloneMat(mat));
+    mesh.scale.set(rTop, h, rBot);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  }
+  function seqAddPipe(group, mat, r, ax, ay, az, bx, by, bz) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const len = Math.hypot(dx, dy, dz) || 0.01;
+    const mesh = new THREE.Mesh(seqCyl12, seqCloneMat(mat));
+    mesh.scale.set(r, len, r);
+    mesh.position.set((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5);
+    mesh.quaternion.setFromUnitVectors(Y_UP, _dir.set(dx, dy, dz).normalize());
+    mesh.renderOrder = 2;
+    group.add(mesh);
+    return mesh;
+  }
+  function seqAddDuct(group, mat, w, h, ax, ay, az, bx, by, bz) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const len = Math.hypot(dx, dy, dz) || 0.01;
+    const mesh = new THREE.Mesh(seqBox, seqCloneMat(mat));
+    mesh.scale.set(w, len, h);
+    mesh.position.set((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5);
+    mesh.quaternion.setFromUnitVectors(Y_UP, _dir.set(dx, dy, dz).normalize());
+    mesh.renderOrder = 2;
+    group.add(mesh);
+    return mesh;
+  }
+
+  function buildSeqGeometry() {
+    for (let i = 0; i < 10; i++) {
+      const g = new THREE.Group();
+      g.name = 'seqStep' + (i + 1);
+      g.visible = false;
+      seqRoot.add(g);
+      seqStepGroups.push(g);
+    }
+    const g1 = seqStepGroups[0];
+    seqAddBox(g1, seqMat.foundation, SQW + 0.7, SQFOUND_H, SQD + 0.7, 0, SQBASE + SQFOUND_H * 0.5, 0);
+    const colW = 0.5;
+    const colH1 = SQFH - SQSLAB;
+    const colY1 = SQBASE + SQFOUND_H + colH1 * 0.5;
+    for (let ix = 0; ix < SQ_COL_XS.length; ix++) {
+      for (let iz = 0; iz < SQ_COL_ZS.length; iz++) {
+        seqAddBox(g1, seqMat.column, colW, colH1, colW, SQ_COL_XS[ix], colY1, SQ_COL_ZS[iz]);
+      }
+    }
+    seqAddBox(g1, seqMat.slab, SQW, SQSLAB, SQD, 0, seqFloorTop(1) - SQSLAB * 0.5, 0);
+
+    for (let lv = 2; lv <= 5; lv++) {
+      const g = seqStepGroups[lv - 1];
+      const colH = SQFH - SQSLAB;
+      const colY = seqFloorTop(lv - 1) + colH * 0.5;
+      for (let ix = 0; ix < SQ_COL_XS.length; ix++) {
+        for (let iz = 0; iz < SQ_COL_ZS.length; iz++) {
+          seqAddBox(g, seqMat.column, colW, colH, colW, SQ_COL_XS[ix], colY, SQ_COL_ZS[iz]);
+        }
+      }
+      const slabMat = lv === 5 ? seqMat.roof : seqMat.slab;
+      const slabW = lv === 5 ? SQW + 0.35 : SQW;
+      const slabD = lv === 5 ? SQD + 0.35 : SQD;
+      const slabH = lv === 5 ? 0.26 : SQSLAB;
+      seqAddBox(g, slabMat, slabW, slabH, slabD, 0, seqFloorTop(lv) - slabH * 0.5, 0);
+      if (lv === 5) {
+        const parH = 0.42;
+        const parY = seqFloorTop(5) + parH * 0.5;
+        seqAddBox(g, seqMat.roof, SQW + 0.35, parH, 0.18, 0, parY, (SQD + 0.35) * 0.5);
+        seqAddBox(g, seqMat.roof, SQW + 0.35, parH, 0.18, 0, parY, -(SQD + 0.35) * 0.5);
+        seqAddBox(g, seqMat.roof, 0.18, parH, SQD + 0.35, (SQW + 0.35) * 0.5, parY, 0);
+        seqAddBox(g, seqMat.roof, 0.18, parH, SQD + 0.35, -(SQW + 0.35) * 0.5, parY, 0);
+      }
+    }
+
+    const g6 = seqStepGroups[5];
+    const wallH = seqFloorTop(5) - (SQBASE + SQFOUND_H);
+    const wallMidY = SQBASE + SQFOUND_H + wallH * 0.5;
+    const baysX = 4;
+    const baysZ = 3;
+    const paneT = 0.08;
+    const gap = 0.06;
+    const paneW = (SQW - gap * (baysX + 1)) / baysX;
+    const paneD = (SQD - gap * (baysZ + 1)) / baysZ;
+    const paneH = (wallH - gap * 6) / 5;
+    for (let lv = 0; lv < 5; lv++) {
+      const py = SQBASE + SQFOUND_H + gap + paneH * 0.5 + lv * (paneH + gap);
+      for (let i = 0; i < baysX; i++) {
+        const px = -SQW * 0.5 + gap + paneW * 0.5 + i * (paneW + gap);
+        const matA = (i + lv) % 2 === 0 ? seqMat.glassB : seqMat.glassG;
+        const matB = (i + lv) % 2 === 0 ? seqMat.glassG : seqMat.glassB;
+        seqAddBox(g6, matA, paneW, paneH, paneT, px, py, SQD * 0.5);
+        seqAddBox(g6, matB, paneW, paneH, paneT, px, py, -SQD * 0.5);
+      }
+      for (let i = 0; i < baysZ; i++) {
+        const pz = -SQD * 0.5 + gap + paneD * 0.5 + i * (paneD + gap);
+        const matA = (i + lv) % 2 === 0 ? seqMat.glassG : seqMat.glassB;
+        const matB = (i + lv) % 2 === 0 ? seqMat.glassB : seqMat.glassG;
+        seqAddBox(g6, matA, paneT, paneH, paneD, SQW * 0.5, py, pz);
+        seqAddBox(g6, matB, paneT, paneH, paneD, -SQW * 0.5, py, pz);
+      }
+    }
+
+    const g7 = seqStepGroups[6];
+    const wallT = 0.1;
+    for (let lv = 1; lv <= 5; lv++) {
+      const y0 = seqFloorTop(lv - 1);
+      const y1 = seqFloorTop(lv) - SQSLAB;
+      const h = y1 - y0;
+      const cy = y0 + h * 0.5;
+      seqAddBox(g7, seqMat.wall, wallT, h, 3.2, 0.15, cy, -1.7);
+      seqAddBox(g7, seqMat.wall, wallT, h, 2.4, 0.15, cy, 2.15);
+      seqAddBox(g7, seqMat.wall, 4.6, h, wallT, -2.4, cy, 0.35);
+      seqAddBox(g7, seqMat.wall, 3.2, h, wallT, 2.7, cy, -0.55);
+    }
+
+    const g8 = seqStepGroups[7];
+    for (let lv = 1; lv <= 5; lv++) {
+      const yMid = seqFloorTop(lv - 1) + (SQFH - SQSLAB) * 0.4;
+      const yHi = seqFloorTop(lv) - SQSLAB - 0.18;
+      seqAddPipe(g8, seqMat.water, 0.13, -5.2, yMid, 3.15, 5.2, yMid, 3.15);
+      seqAddDuct(g8, seqMat.hvac, 0.46, 0.3, -5.1, yMid + 0.22, 1.55, 5.1, yMid + 0.22, 1.55);
+      seqAddPipe(g8, seqMat.elec, 0.1, -5.0, yHi, 3.7, 5.0, yHi, 3.7);
+      seqAddPipe(g8, seqMat.elec, 0.09, 4.55, yHi, -3.6, 4.55, yHi, 3.7);
+    }
+    const yBot = SQBASE + SQFOUND_H + 0.2;
+    const yTop = seqFloorTop(5) - 0.05;
+    seqAddPipe(g8, seqMat.water, 0.14, 4.55, yBot, 3.15, 4.55, yTop, 3.15);
+    seqAddDuct(g8, seqMat.hvac, 0.42, 0.42, -4.35, yBot, 1.55, -4.35, yTop, 1.55);
+    seqAddPipe(g8, seqMat.elec, 0.1, 4.55, yBot, 3.7, 4.55, yTop, 3.7);
+    seqAddPipe(g8, seqMat.water, 0.12, 4.55, seqFloorTop(2) + 0.35, 3.15, 4.55, seqFloorTop(2) + 0.35, -2.2);
+    seqAddDuct(g8, seqMat.hvac, 0.36, 0.28, -2.2, seqFloorTop(3) + 0.25, -3.2, 4.6, seqFloorTop(3) + 0.25, 3.15);
+
+    const g9 = seqStepGroups[8];
+    const roofY = seqFloorTop(5);
+    const twX = 2.6, twZ = -1.4;
+    const legH = 1.55;
+    for (const [lx, lz] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) {
+      seqAddCyl(g9, seqMat.tower, 0.08, 0.08, legH, twX + lx, roofY + legH * 0.5, twZ + lz);
+    }
+    seqAddBox(g9, seqMat.tower, 1.35, 0.12, 1.35, twX, roofY + 0.08, twZ);
+    const tank = seqAddCyl(g9, seqMat.tank, 0.82, 0.82, 1.15, twX, roofY + legH + 0.15, twZ, seqCyl12);
+    seqAddCyl(g9, seqMat.tower, 0.88, 0.12, 0.45, twX, roofY + legH + 0.15 + 0.72, twZ, seqCone);
+    seqAddCyl(g9, seqMat.water, 0.06, 0.06, 0.7, twX, roofY + legH + 1.05, twZ);
+    seqAddBox(g9, seqMat.plant, 1.6, 0.85, 1.15, -2.8, roofY + 0.5, 1.6);
+    seqAddBox(g9, seqMat.plant, 0.9, 0.55, 0.7, -2.8, roofY + 1.15, 1.6);
+    seqAddCyl(g9, seqMat.elec, 0.12, 0.18, 0.55, -2.15, roofY + 1.55, 1.6);
+
+    const g10 = seqStepGroups[9];
+    seqGlow = new THREE.Mesh(seqSphere, seqMat.glow);
+    seqGlow.scale.set(2.2, 2.2, 2.2);
+    seqGlow.position.set(0, seqFloorTop(3), 0);
+    seqGlow.visible = false;
+    g10.add(seqGlow);
+    seqGlowLight = new THREE.PointLight(0xffffff, 0, 28, 2);
+    seqGlowLight.position.set(0, seqFloorTop(3), 0);
+    g10.add(seqGlowLight);
+  }
+  buildSeqGeometry();
+
+  function appearGroup(group, instant) {
+    group.visible = true;
+    group.traverse((m) => {
+      if (!m.isMesh || m === seqGlow) return;
+      const mat = m.material;
+      const targetOp = (mat && mat.userData && mat.userData.baseOpacity != null) ? mat.userData.baseOpacity : 1;
+      if (instant) {
+        if (mat && !mat.userData.glass) {
+          mat.transparent = false;
+          mat.opacity = 1;
+        } else if (mat) {
+          mat.opacity = targetOp;
+        }
+        return;
+      }
+      if (mat) {
+        mat.transparent = true;
+        mat.opacity = 0;
+      }
+      const y0 = m.position.y;
+      m.position.y = y0 - 0.55;
+      seqAnims.push({
+        mesh: m, mat, y0, targetOp, t: 0, dur: 0.48,
+        restoreSolid: !(mat && mat.userData.glass),
+      });
+    });
+  }
+  function tickSeqAnims(dt) {
+    for (let i = seqAnims.length - 1; i >= 0; i--) {
+      const a = seqAnims[i];
+      a.t += dt;
+      let u = a.t / a.dur;
+      if (u > 1) u = 1;
+      const e = u * u * (3 - 2 * u);
+      a.mesh.position.y = a.y0 - 0.55 * (1 - e);
+      if (a.mat) a.mat.opacity = a.targetOp * e;
+      if (u >= 1) {
+        a.mesh.position.y = a.y0;
+        if (a.mat) {
+          a.mat.opacity = a.targetOp;
+          if (a.restoreSolid) {
+            a.mat.transparent = false;
+            a.mat.opacity = 1;
+          }
+        }
+        seqAnims.splice(i, 1);
+      }
+    }
+  }
+  function hideSeqProcedural() {
+    for (let i = 0; i < 9; i++) {
+      const g = seqStepGroups[i];
+      if (!g) continue;
+      g.visible = false;
+      g.traverse((obj) => {
+        if (obj.isMesh) obj.visible = false;
+      });
+    }
+  }
+  function disposeSeqProcedural() {
+    if (seqDisposed) return;
+    seqDisposed = true;
+    seqAnims.length = 0;
+    hideSeqProcedural();
+    for (let i = 0; i < 9; i++) {
+      const g = seqStepGroups[i];
+      if (!g) continue;
+      seqRoot.remove(g);
+      g.traverse((obj) => {
+        if (obj.isMesh && obj.material && obj.material.userData && obj.material.userData.seqClone) {
+          try { obj.material.dispose(); } catch (e) {}
+        }
+      });
+    }
+  }
+  function placeSchoolModel(root) {
+    if (seqSchool) {
+      seqRoot.remove(seqSchool);
+    }
+    seqSchool = root;
+    seqSchool.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = false;
+        o.receiveShadow = false;
+      }
+    });
+    const box = new THREE.Box3().setFromObject(seqSchool);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const maxXz = Math.max(size.x, size.z, 0.01);
+    const scale = Math.min(14 / maxXz, 11 / Math.max(size.y, 0.01));
+    seqSchool.scale.setScalar(scale);
+    box.setFromObject(seqSchool);
+    box.getCenter(center);
+    box.getSize(size);
+    seqSchool.position.set(-center.x, -box.min.y + 0.02, -center.z);
+    seqRoot.add(seqSchool);
+  }
+  function loadSchoolModel() {
+    if (seqLoadStarted) return;
+    seqLoadStarted = true;
+    try {
+      const loader = new GLTFLoader();
+      loader.load(
+        'models/school_simplified.glb',
+        (gltf) => {
+          try {
+            if (gltf && gltf.scene) placeSchoolModel(gltf.scene);
+          } catch (err) {}
+        },
+        undefined,
+        () => {}
+      );
+    } catch (err) {}
+  }
+  function runStep10(instant) {
+    hideSeqProcedural();
+    if (!instant) disposeSeqProcedural();
+    else hideSeqProcedural();
+    seqStepGroups[9].visible = true;
+    if (seqGlow) {
+      seqGlow.visible = true;
+      seqGlow.scale.set(1.2, 1.2, 1.2);
+    }
+    if (seqGlowLight) seqGlowLight.intensity = instant ? 1.6 : 0.2;
+    seqDoneEl.textContent = '🏆 竣工！';
+    seqDoneEl.classList.add('open');
+    loadSchoolModel();
+  }
+  function setSeqLabel(n) {
+    const lab = SEQ_LABELS[Math.max(0, n - 1)] || '';
+    seqLabel.textContent = n + '/10 · ' + lab;
+    document.body.dataset.seqStep = String(n);
+    document.body.dataset.seqPhase = seqPhase;
+  }
+  function aimSeqCamera(step, snap) {
+    const t = Math.max(1, Math.min(10, step || 1)) / 10;
+    cineX = 17.8;
+    cineY = 10.5 + t * 8.2;
+    cineZ = 20.5;
+    cineLX = 0;
+    cineLY = 1.8 + t * 6.2;
+    cineLZ = 0;
+    if (snap) {
+      camera.position.set(cineX, cineY, cineZ);
+      camera.lookAt(cineLX, cineLY, cineLZ);
+      wantX = cineX; wantY = cineY; wantZ = cineZ;
+      wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
+    }
+  }
+  function revealSeqStep(n, instant) {
+    seqStep = n;
+    setSeqLabel(n);
+    aimSeqCamera(n, !!instant);
+    if (n === 10) {
+      runStep10(instant);
+      return;
+    }
+    if (instant) {
+      for (let i = 0; i < n; i++) appearGroup(seqStepGroups[i], true);
+    } else if (seqStepGroups[n - 1]) {
+      appearGroup(seqStepGroups[n - 1], false);
+    }
+  }
+  function finishSeqToBoss() {
+    seqPhase = 'done';
+    seqComplete = true;
+    seqPaused = false;
+    seqPanel.classList.remove('open');
+    seqDoneEl.classList.remove('open');
+    document.body.dataset.seqPhase = seqPhase;
+    startBossFinale();
+  }
+  function startSeq4D() {
+    if (seqPhase === 'play') return;
+    if (seqComplete) {
+      startBossFinale();
+      return;
+    }
+    seqPhase = 'play';
+    seqPaused = false;
+    seqStep = 0;
+    seqTimer = 0;
+    pendingDone = false;
+    seqPanel.classList.add('open');
+    document.body.dataset.seqPhase = seqPhase;
+    if (camera.fov !== 62) {
+      camera.fov = 62;
+      camera.updateProjectionMatrix();
+    }
+    revealSeqStep(1, false);
+    updateHud();
+  }
+  function finishSeqInstant() {
+    seqAnims.length = 0;
+    hideSeqProcedural();
+    seqStep = 10;
+    seqPhase = 'done';
+    seqComplete = true;
+    seqPaused = false;
+    seqPanel.classList.remove('open');
+    seqDoneEl.classList.remove('open');
+    document.body.dataset.seqStep = '10';
+    document.body.dataset.seqPhase = seqPhase;
+    seqStepGroups[9].visible = true;
+    if (seqGlow) { seqGlow.visible = true; seqGlow.scale.set(2.4, 2.4, 2.4); }
+    if (seqGlowLight) seqGlowLight.intensity = 1.1;
+    loadSchoolModel();
+    if (!seqDisposed) disposeSeqProcedural();
+  }
+  function tickSeq(dt) {
+    if (seqGlow && seqGlow.visible) {
+      const pulse = 1.6 + Math.sin(time * 2.6) * 0.5;
+      seqGlow.scale.setScalar(2.2 + Math.sin(time * 1.8) * 0.45);
+      seqMat.glow.opacity = 0.32 + Math.sin(time * 2.4) * 0.16;
+      if (seqGlowLight) seqGlowLight.intensity = 1.15 + Math.sin(time * 2.2) * 0.45;
+    }
+    if (seqPhase !== 'play' || seqPaused) return;
+    seqTimer += dt;
+    aimSeqCamera(seqStep, false);
+    if (seqTimer >= 1) {
+      seqTimer -= 1;
+      if (seqStep >= 10) {
+        finishSeqToBoss();
+      } else {
+        revealSeqStep(seqStep + 1, false);
+        updateHud();
+      }
+    }
+  }
   function launchPart(i) {
     playSfx('pickup');
     const m = parts[i];
@@ -1907,12 +2144,12 @@
   }
   function updateHud() {
     hudCount.textContent = '已組裝 ' + solvedN + '/10';
-    if (seqPhase === 'play' || seqPhase === 'hold') {
-      hudNext.textContent = seqLabel;
-    } else if (bossPhase === 'fight' || bossPhase === 'intro') {
+    if (bossPhase === 'fight' || bossPhase === 'intro') {
       hudNext.textContent = BOSS_COPY.hud(bossResolved, bossClashes.length);
     } else if (bossPhase === 'won') {
       hudNext.textContent = '已擊敗 BIM Boss';
+    } else if (seqPhase === 'play') {
+      hudNext.textContent = '4D 施工時間軸 ' + seqStep + '/10';
     } else if (solvedN >= 10) {
       hudNext.textContent = '主島組合完成';
     } else {
@@ -2211,8 +2448,13 @@
     }
   }
   function showDone() {
-    if (doneShown || bossPhase !== 'off') return;
-    startBossFinale();
+    if (bossPhase !== 'off') return;
+    if (seqPhase === 'play') return;
+    if (seqComplete) {
+      startBossFinale();
+      return;
+    }
+    startSeq4D();
   }
   let aimIsland = -1;
   function startCine(from, next) {
@@ -2299,7 +2541,7 @@
   });
 
   function movementLocked() {
-    return quizOpen || cineT > 0 || seqPhase === 'play' || seqPhase === 'hold' || doneEl.classList.contains('open') || victoryEl.classList.contains('open');
+    return quizOpen || cineT > 0 || seqPhase === 'play' || doneEl.classList.contains('open') || victoryEl.classList.contains('open');
   }
   function updateBasis() {
     fx = -Math.sin(yaw);
@@ -2512,7 +2754,6 @@
     last = now;
     if (dt > 0.05) dt = 0.05;
     time += dt;
-    tickSequence(now);
 
     if (warnUntil && now > warnUntil) {
       warnUntil = 0;
@@ -2616,8 +2857,10 @@
       b.visible = b.userData.g > 0.02;
     }
     tickTweens(dt);
+    tickSeqAnims(dt);
+    tickSeq(dt);
     tickFw3(dt);
-    if (!seqWhiteOn && buildingLit) {
+    if (buildingLit) {
       cityLight.intensity = 1.35 + Math.sin(time * 2.1) * 0.18;
     }
 
@@ -2643,7 +2886,10 @@
       }
     }
 
-    if (cineT > 0) {
+    if (seqPhase === 'play') {
+      wantX = cineX; wantY = cineY; wantZ = cineZ;
+      wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
+    } else if (cineT > 0) {
       cineT -= dt;
       if (cineT < 0) cineT = 0;
       wantX = cineX; wantY = cineY; wantZ = cineZ;
@@ -2660,13 +2906,12 @@
           aimIsland = -1;
         }
         if (bossPhase === 'intro') bossPhase = 'fight';
-        if (pendingDone && tweens.length === 0) maybeAdvanceFinale();
+        if (pendingDone && tweens.length === 0) showDone();
       }
     } else {
       computeFollow();
-      if (pendingDone && tweens.length === 0) maybeAdvanceFinale();
+      if (pendingDone && tweens.length === 0) showDone();
     }
-    if (seqCam) seqCamTarget();
     const ck = 1 - Math.exp(-4.8 * dt);
     camera.position.x += (wantX - camera.position.x) * ck;
     camera.position.y += (wantY - camera.position.y) * ck;
@@ -2683,11 +2928,12 @@
     }
 
     let nextHint;
-    if (seqPhase === 'play' || seqPhase === 'hold') nextHint = seqHint;
-    else if (bossPhase === 'won' && doneEl.classList.contains('open')) nextHint = BOSS_COPY.defeatedHint;
+    if (bossPhase === 'won' && doneEl.classList.contains('open')) nextHint = BOSS_COPY.defeatedHint;
     else if (bossPhase === 'won') nextHint = BOSS_COPY.defeatedHint;
     else if (bossPhase === 'intro' || (bossPhase === 'fight' && cineT > 0)) nextHint = BOSS_COPY.introHint;
     else if (bossPhase === 'fight') nextHint = BOSS_COPY.fightHint;
+    else if (seqPhase === 'play' && seqStep === 10) nextHint = '🏆 竣工！';
+    else if (seqPhase === 'play') nextHint = '4D 施工時間軸  ' + seqStep + '/10 · ' + (SEQ_LABELS[seqStep - 1] || '');
     else if (doneShown && doneEl.classList.contains('open')) nextHint = '十件構件已在主島組裝完成';
     else if (cineT > 0) nextHint = pendingDone ? '最後一件構件飛往主島' : '構件飛往主島，黃色箭嘴指向下一座島';
     else if (quizOpen) nextHint = '選擇一個答案';
@@ -2696,11 +2942,11 @@
     setHint(nextHint);
 
     let st = 'play';
-    if (seqPhase === 'play' || seqPhase === 'hold') st = 'seq';
-    else if (doneEl.classList.contains('open')) st = 'done';
+    if (doneEl.classList.contains('open')) st = 'done';
     else if (bossPhase === 'fight') st = 'boss';
     else if (bossPhase === 'intro') st = 'boss-intro';
     else if (bossPhase === 'won') st = 'boss-win';
+    else if (seqPhase === 'play') st = 'seq4d';
     else if (cineT > 0) st = 'cine';
     else if (quizOpen) st = 'quiz';
     else if (nearBlueprint) st = 'near';
@@ -2773,8 +3019,7 @@
     refreshBossPanel();
     updateHud();
   }
-  if (DEBUG_BOSS || DEBUG_WIN) {
-    assembleAllForDebug();
+  function exposeDebugApi() {
     window.__BOSS_DEBUG = {
       phase: () => bossPhase,
       resolved: () => bossResolved,
@@ -2790,24 +3035,54 @@
       lit: () => buildingLit,
       play: (name) => playSfx(name),
     };
+    window.__SEQ_DEBUG = {
+      step: () => seqStep,
+      phase: () => seqPhase,
+      complete: () => seqComplete,
+      start: () => startSeq4D(),
+      pause: () => { seqPaused = true; },
+      resume: () => { seqPaused = false; },
+      showStep: (n, pause) => {
+        n = Math.max(1, Math.min(10, n | 0));
+        seqPhase = 'play';
+        seqPaused = pause !== false;
+        seqTimer = 0;
+        pendingDone = false;
+        seqPanel.classList.add('open');
+        seqDoneEl.classList.remove('open');
+        if (seqGlow) seqGlow.visible = false;
+        if (seqGlowLight) seqGlowLight.intensity = 0;
+        if (n < 10 && !seqDisposed) {
+          for (let i = 0; i < 9; i++) {
+            const g = seqStepGroups[i];
+            if (!g) continue;
+            g.visible = false;
+            g.traverse((obj) => { if (obj.isMesh) obj.visible = true; });
+          }
+          seqStepGroups[9].visible = false;
+          revealSeqStep(n, true);
+        } else {
+          revealSeqStep(10, true);
+        }
+        document.body.dataset.seqPhase = seqPhase;
+        updateHud();
+      },
+    };
+  }
+  if (DEBUG_BOSS || DEBUG_WIN || DEBUG_SEQ) {
+    assembleAllForDebug();
+    exposeDebugApi();
   }
   if (DEBUG_WIN) {
+    finishSeqInstant();
     applyDefeatedBossVisuals();
     showVictory();
   } else if (DEBUG_BOSS) {
+    finishSeqInstant();
     startBossFinale();
   } else if (DEBUG_SEQ) {
-    boy.position.set(12, 0, 18);
-    yaw = Math.atan2(-boy.position.x, -boy.position.z);
-    boy.rotation.y = yaw;
-    updateBasis();
-    startConstructionSequence();
+    startSeq4D();
   }
-  window.__SEQ_DEBUG = {
-    step: () => seqStep,
-    phase: () => seqPhase,
-    label: () => seqLabel,
-  };
 
   requestAnimationFrame(frame);
   </script>
