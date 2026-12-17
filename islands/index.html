@@ -528,7 +528,7 @@
       }
     }
   </style>
-  <script>console.info('isl14');</script>
+  <script>console.info('isl15');</script>
 </head>
 <body>
   <div id="view"></div>
@@ -2173,7 +2173,12 @@
     for (let lv = 1; lv <= 4; lv++) {
       const y = seqFloorTop(lv) - 0.28;
       seqAddBox(g9, finishMat, SQW - 0.4, 0.08, 0.16, 0, y, SQD * 0.5 + 0.08);
+      // Same finish bands on the other three elevations, so step 9 reads around the whole building.
+      seqAddBox(g9, finishMat, SQW - 0.4, 0.08, 0.16, 0, y, -(SQD * 0.5 + 0.08));
+      seqAddBox(g9, finishMat, 0.16, 0.08, SQD - 0.4, SQW * 0.5 + 0.08, y, 0);
+      seqAddBox(g9, finishMat, 0.16, 0.08, SQD - 0.4, -(SQW * 0.5 + 0.08), y, 0);
     }
+    // One entrance only: the front door and its canopy stay, the other elevations get finish bands but no door.
     // second-fix: lights, air outlets, sanitary fittings
     const lightMat = seqCloneMat(seqMat.elec);
     lightMat.color.setHex(0xffe08a);
@@ -2205,6 +2210,21 @@
     seqAddBox(g10, litMat, 1.15, 0.85, 0.06, 2.4, seqFloorTop(1) + 0.7, SQD * 0.5 + 0.14);
     seqAddBox(g10, litMat, 1.15, 0.85, 0.06, -2.4, seqFloorTop(2) + 0.7, SQD * 0.5 + 0.14);
     seqAddBox(g10, litMat, 1.15, 0.85, 0.06, 2.4, seqFloorTop(2) + 0.7, SQD * 0.5 + 0.14);
+    // Repeat the handover sign and lit windows on the other three elevations.
+    const zBack = -(SQD * 0.5 + 0.16);
+    const xSide = SQW * 0.5 + 0.16;
+    seqAddBox(g10, signMat, 3.6, 0.7, 0.1, 0, seqFloorTop(1) + 0.55, zBack);
+    seqAddBox(g10, litMat, 1.15, 0.85, 0.06, -2.4, seqFloorTop(1) + 0.7, zBack);
+    seqAddBox(g10, litMat, 1.15, 0.85, 0.06, 2.4, seqFloorTop(1) + 0.7, zBack);
+    seqAddBox(g10, litMat, 1.15, 0.85, 0.06, -2.4, seqFloorTop(2) + 0.7, zBack);
+    seqAddBox(g10, litMat, 1.15, 0.85, 0.06, 2.4, seqFloorTop(2) + 0.7, zBack);
+    for (const sx of [xSide, -xSide]) {
+      seqAddBox(g10, signMat, 0.1, 0.7, 3.2, sx, seqFloorTop(1) + 0.55, 0);
+      seqAddBox(g10, litMat, 0.06, 0.85, 1.05, sx, seqFloorTop(1) + 0.7, -1.8);
+      seqAddBox(g10, litMat, 0.06, 0.85, 1.05, sx, seqFloorTop(1) + 0.7, 1.8);
+      seqAddBox(g10, litMat, 0.06, 0.85, 1.05, sx, seqFloorTop(2) + 0.7, -1.8);
+      seqAddBox(g10, litMat, 0.06, 0.85, 1.05, sx, seqFloorTop(2) + 0.7, 1.8);
+    }
     seqGlow = new THREE.Mesh(seqSphere, seqMat.glow);
     seqGlow.scale.set(0.01, 0.01, 0.01);
     seqGlow.position.set(0, seqFloorTop(5) + 1.2, 0);
@@ -2302,7 +2322,7 @@
   // over about 3.4 s, so the player can see what was just added.
   // After the reveal, hold the finished step, then go to the next island automatically.
   const REVEAL_DUR = 3.4;
-  const REVIEW_HOLD = 2.4;
+  const REVIEW_HOLD = 0.8;
   let stepReveal = null;
   let reviewGhost = false;
   function revealEase(u) { return u * u * (3 - 2 * u); }
@@ -2406,8 +2426,9 @@
     stepReveal = { i, items, t: 0 };
     if (i === 7) highlightNew(group, true);
     // Steps inside the finished envelope: make the facade see-through while reviewing.
-    if (i >= 6 && i <= 8 && seqStepGroups[5] && seqStepGroups[5].visible) ghostFacade(true);
-    ghostSlabs(i >= 6 && i <= 8);
+    // Step 9 (i === 8) is finishes on the outside, so keep the whole facade visible.
+    if (i >= 6 && i <= 7 && seqStepGroups[5] && seqStepGroups[5].visible) ghostFacade(true);
+    ghostSlabs(i >= 6 && i <= 7);
   }
   function applyRevealItem(it, u) {
     const e = revealEase(u);
@@ -3156,9 +3177,39 @@
     e.stopPropagation();
     continueFromStepReview();
   });
+  let arriveFocus = -1;
+  function aimArrivalCamera(next) {
+    const isl = ISLANDS[next];
+    const dx = boy.position.x - isl.x;
+    const dz = boy.position.z - isl.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const bx = dx / len;
+    const bz = dz / len;
+    const portrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+    // Stand off the next island itself, on the side toward the character, so the
+    // island and its question board sit closer and in the centre.
+    const dist = portrait ? 28 : 25;
+    cineX = isl.x + bx * dist;
+    cineY = portrait ? 11.4 : 9.6;
+    cineZ = isl.z + bz * dist;
+    cineLX = isl.x;
+    cineLY = portrait ? 4.2 : 3.4;
+    cineLZ = isl.z;
+  }
   function startCine(from, next) {
+    aimIsland = next;
+    if (next >= 0) {
+      // Shorter trip that moves in toward the next island instead of pulling out to an overview.
+      aimArrivalCamera(next);
+      cineT = 1.45;
+      if (camera.fov !== 60) {
+        camera.fov = 60;
+        camera.updateProjectionMatrix();
+      }
+      return;
+    }
     const a0 = ISLANDS[from].ang;
-    const a1 = next >= 0 ? ISLANDS[next].ang : a0 + 0.5;
+    const a1 = a0 + 0.5;
     const mid = (a0 + a1) * 0.5;
     const dist = 72;
     cineX = Math.cos(mid) * dist + Math.cos(mid + Math.PI / 2) * 14;
@@ -3167,8 +3218,7 @@
     cineLX = Math.cos(a0) * 14;
     cineLY = 7;
     cineLZ = Math.sin(a0) * 14;
-    cineT = 3.15;
-    aimIsland = next;
+    cineT = 1.6;
     if (camera.fov !== 70) {
       camera.fov = 70;
       camera.updateProjectionMatrix();
@@ -3231,6 +3281,7 @@
     if (!ISLANDS[active] || ISLANDS[active].solved) return;
     quizQIndex = 0;
     renderQuizQuestion();
+    arriveFocus = -1;
     quizEl.classList.add('open');
     quizOpen = true;
   }
@@ -3493,6 +3544,7 @@
     const dy = e.clientY - ptrY;
     if (dx * dx + dy * dy > 36) ptrMoved = true;
     if (ptrMoved && !movementLocked()) {
+      arriveFocus = -1;
       yaw -= dx * 0.005;
       pitch += dy * 0.0032;
       if (pitch < 0.28) pitch = 0.28;
@@ -3697,6 +3749,7 @@
     const mag = Math.hypot(inF, inS);
     if (mag > 1) { inF /= mag; inS /= mag; }
     const moving = mag > 0.08;
+    if (moving) arriveFocus = -1;
     if (moving) {
       const mx = rx * inS + fx * inF;
       const mz = rz * inS + fz * inF;
@@ -3841,11 +3894,16 @@
           const isl = ISLANDS[aimIsland];
           yaw = Math.atan2(boy.position.x - isl.x, boy.position.z - isl.z);
           boy.rotation.y = Math.atan2(isl.x - boy.position.x, isl.z - boy.position.z);
+          arriveFocus = aimIsland;
           aimIsland = -1;
         }
         if (bossPhase === 'intro') bossPhase = 'fight';
         if (pendingDone && tweens.length === 0) showDone();
       }
+    } else if (arriveFocus >= 0 && !quizOpen) {
+      aimArrivalCamera(arriveFocus);
+      wantX = cineX; wantY = cineY; wantZ = cineZ;
+      wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
     } else {
       computeFollow();
       if (pendingDone && tweens.length === 0) showDone();
