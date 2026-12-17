@@ -125,6 +125,31 @@
       letter-spacing: 0.06em;
       margin: 0 32px 6px 0;
     }
+    #quiz .intro {
+      color: #c9d7e8;
+      font-size: 13px;
+      line-height: 1.55;
+      margin: 0 32px 10px 0;
+    }
+    #quiz .feedback {
+      color: #dff7ef;
+      font-size: 13px;
+      line-height: 1.55;
+      margin: 10px 32px 0 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(46, 180, 140, 0.18);
+      border: 1px solid rgba(90, 220, 180, 0.28);
+    }
+    #quiz .feedback.bad {
+      color: #ffe0e0;
+      background: rgba(180, 60, 60, 0.18);
+      border-color: rgba(255, 120, 120, 0.3);
+    }
+    #quiz {
+      max-height: min(86vh, 720px);
+      overflow-y: auto;
+    }
     #quiz h2, #done h2 {
       color: #fff;
       font-size: 17px;
@@ -169,6 +194,10 @@
       cursor: pointer;
     }
     .choices button:active { background: rgba(255, 255, 255, 0.14); }
+    .choices button.ok {
+      border-color: rgba(80, 220, 160, 0.85);
+      background: rgba(40, 140, 100, 0.35);
+    }
     .choices button.bad {
       border-color: #ff5c6a;
       background: rgba(160, 32, 48, 0.45);
@@ -388,7 +417,7 @@
 
     #seq-panel {
       position: fixed;
-      top: 10px;
+      top: 52px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 20;
@@ -458,14 +487,15 @@
       }
     }
   </style>
-  <script>console.info('isl10');</script>
+  <script>console.info('isl11');</script>
 </head>
 <body>
   <div id="view"></div>
   <header id="hud">
     <div class="pill" id="hud-title">BIM 群島探索遊戲</div>
-    <div class="pill" id="hud-count">已組裝 0/10</div>
-    <div class="pill" id="hud-next">島 1 · 原本 BIM 島</div>
+    <div class="pill" id="hud-count">已施工 0/10</div>
+    <div class="pill" id="hud-score">得分 0/30</div>
+    <div class="pill" id="hud-next">島 1 · 地盤準備及測量定位</div>
   </header>
   <div id="minimap-wrap" aria-hidden="true"><canvas id="minimap" width="256" height="256"></canvas></div>
   <p id="hint">WASD 或左下搖桿移動，拖曳畫面轉向。走到解鎖島上的 BIM 藍圖。</p>
@@ -475,13 +505,15 @@
   <div id="quiz" role="dialog" aria-modal="true">
     <button type="button" class="x" id="quiz-x" aria-label="關閉">×</button>
     <p class="theme" id="quiz-theme"></p>
+    <p class="intro" id="quiz-intro"></p>
     <h2 id="quiz-q"></h2>
     <div class="choices" id="quiz-choices"></div>
+    <p class="feedback" id="quiz-feedback" hidden></p>
   </div>
   <div id="ok" role="status">已排除碰撞</div>
   <div id="done" role="dialog" aria-modal="true">
-    <h2 id="done-title">組裝完成</h2>
-    <p id="done-body">十件構件已在主島中央組裝完成。</p>
+    <h2 id="done-title">施工完成</h2>
+    <p id="done-body">學校工程已按施工次序在主島完成。</p>
     <button type="button" id="done-close">關閉</button>
   </div>
   <aside id="boss-panel" aria-live="polite">
@@ -501,7 +533,7 @@
 
   <aside id="seq-panel" aria-live="polite">
     <p id="seq-kicker">4D 施工時間軸</p>
-    <p id="seq-label">1/10 · 1F 結構</p>
+    <p id="seq-label">1/10 · 地盤準備及測量定位</p>
   </aside>
   <div id="seq-done" role="status">🏆 竣工！</div>
 
@@ -519,73 +551,288 @@
 
   const QUIZ = [
     {
-      name: '原本 BIM 島',
-      question: 'BIM 同一般 3D 模型最主要分別係？',
-      options: ['只係畫面更精美', '模型元件帶有可查詢、可共用的工程資料', '一定要用虛擬實境先叫 BIM'],
-      answer: '模型元件帶有可查詢、可共用的工程資料',
+      name: '地盤準備及測量定位',
+      intro: '開工前須圍封地盤、設置臨時設施，並以測量控制點確定平面位置及標高。BIM 可把地盤界線、控制點及臨時設施整合於同一模型，作為各專業共同的定位依據。',
+      questions: [
+        {
+          question: '在地盤準備及測量定位階段，BIM 的主要用途是甚麼？',
+          options: ['以效果圖取代實地測量', '整合測量控制點、地盤界線及臨時設施，作為共同定位依據', '直接省略地盤測量', '只記錄地盤的景觀照片'],
+          answer: '整合測量控制點、地盤界線及臨時設施，作為共同定位依據',
+          ok: '正確。控制點與界線納入模型後，各專業可依據同一套位置及標高施工，減少定位偏差及其後返工。',
+          bad: 'BIM 不能取代或省略實地測量。應整合控制點、地盤界線及臨時設施，作為共同定位依據。',
+        },
+        {
+          question: '測量定位出現偏差，最可能導致甚麼後果？',
+          options: ['建築物的位置或標高偏離設計', '只影響外牆飾面的顏色', '只影響室內家具的擺放', '不會影響後續工序'],
+          answer: '建築物的位置或標高偏離設計',
+          ok: '正確。定位偏差會延續至地基及結構，令建築物的位置或標高偏離設計，因此須在開工前核對。',
+          bad: '定位偏差不只影響顏色或家具擺放。它會延續至地基及結構，令建築物位置或標高偏離設計。',
+        },
+        {
+          question: '為甚麼開工前要核對地盤模型與測量資料？',
+          options: ['為增加模型檔案的大小', '及早發現界線、標高或地盤資料不一致，避免開工後才修正', '以便取消地盤安全圍板', '只為製作施工紀錄照片'],
+          answer: '及早發現界線、標高或地盤資料不一致，避免開工後才修正',
+          ok: '正確。開工前修正資料不一致，成本較低；開工後才發現，往往需要停工及返工，延誤後續工序。',
+          bad: '核對不是為了增加檔案或取消圍板。目的是及早發現界線、標高或資料不一致，避免開工後才修正。',
+        },
+      ],
     },
     {
-      name: '長脊',
-      question: 'LOD 主要用來說明咩？',
-      options: ['工地午飯時段', '模型在某階段應有的詳細同可靠程度', '外牆油漆顏色編號清單'],
-      answer: '模型在某階段應有的詳細同可靠程度',
+      name: '挖掘及地基',
+      intro: '挖掘前須掌握地下狀況。模型應標示地基位置，並納入已知的地下公用設施資料，以減低挖損管線及施工安全風險。地基資料亦須能查核。',
+      questions: [
+        {
+          question: '挖掘前，模型最應先標示哪些資料？',
+          options: ['地下既有管線及地基位置', '課室窗簾的顏色', '天台水箱的品牌', '完工後的園景配置'],
+          answer: '地下既有管線及地基位置',
+          ok: '正確。開挖可能遇到地下管線。先在模型標示地下既有管線及地基位置，現場才可避開或安排遷移。',
+          bad: '窗簾、水箱品牌及園景都不是挖掘前的重點。模型應先標示地下既有管線及地基位置，以便避開。',
+        },
+        {
+          question: '挖掘時損毀未標示的地下管線，主要屬於哪一類風險？',
+          options: ['只屬外觀問題', '施工安全及工期風險，應在開挖前以既有資料核對', '不會在學校工程中發生', '只影響室內間隔的位置'],
+          answer: '施工安全及工期風險，應在開挖前以既有資料核對',
+          ok: '正確。挖損水管、電纜或氣體管，可能引致人身傷害，亦會令工程停頓，因此須在開挖前核對。',
+          bad: '這不只是外觀問題，亦可能在學校工程發生。挖損地下管線屬施工安全及工期風險，須預先核對。',
+        },
+        {
+          question: '地基構件（例如樁）在模型中主要應記錄哪些資料？',
+          options: ['位置、深度、尺寸及類型等工程資料', '只記錄施工機械的顏色', '只記錄施工日期，不記錄位置', '只記錄天氣情況'],
+          answer: '位置、深度、尺寸及類型等工程資料',
+          ok: '正確。地基資料須能查核位置、深度、尺寸及類型，施工及檢查才有依據，避免現場無法覆核。',
+          bad: '機械顏色、日期或天氣不足以查核地基。模型應記錄位置、深度、尺寸及類型等工程資料。',
+        },
+      ],
     },
     {
-      name: '雙峰',
-      question: '碰撞檢測主要想搵出咩問題？',
-      options: ['預算有冇超支', '管線、結構或建築元件喺空間上互相干擾', '工人出勤率'],
-      answer: '管線、結構或建築元件喺空間上互相干擾',
+      name: '地下結構及地台',
+      intro: '地基完成後，進行地樑、地下結構及地台。此階段的模型應比方案階段更具體，並預留其後穿越地台的機電套管，避免澆築之後再開孔。',
+      questions: [
+        {
+          question: '在地下結構及地台階段，模型的詳細程度通常應如何？',
+          options: ['比方案階段更具體，須表達地樑、地台及預留位置', '可以完全不標示尺寸', '只需要一張概念草圖', '必須包含與施工無關的極細物件'],
+          answer: '比方案階段更具體，須表達地樑、地台及預留位置',
+          ok: '正確。進入施工階段後，模型須表達至可供定位及施工的構件，但不必加入與施工無關的細部。',
+          bad: '此階段不能只靠草圖，亦不必加入無關細部。模型應比方案階段更具體，表達地樑、地台及預留位置。',
+        },
+        {
+          question: '地台混凝土澆築前，為甚麼要預留機電套管？',
+          options: ['澆築後再開孔，不會影響結構', '避免其後鑿開地台，影響結構及防水', '套管只作裝飾用途', '地台不需要預留任何開口'],
+          answer: '避免其後鑿開地台，影響結構及防水',
+          ok: '正確。澆築後再開孔，會破壞結構及防水層。套管應在澆築前按模型預留，避免其後鑿開地台。',
+          bad: '澆築後再開孔會影響結構及防水，套管亦不是裝飾。應在澆築前預留，避免其後鑿開地台。',
+        },
+        {
+          question: '模型發展程度（LOD）在此階段的作用是甚麼？',
+          options: ['約定模型須達到施工所需的詳細程度及可靠程度', '規定模型愈簡單愈好，尺寸可以省略', '只用於記錄承建商名稱', '表示可以不與結構專業核對圖則'],
+          answer: '約定模型須達到施工所需的詳細程度及可靠程度',
+          ok: '正確。LOD 用來約定某階段模型應表達到甚麼程度、資料可信程度如何，避免交接時資料不足。',
+          bad: 'LOD 不是規定模型愈簡單愈好，亦不是記錄承建商名稱。它約定施工所需的詳細程度及可靠程度。',
+        },
+      ],
     },
     {
-      name: '梯田',
-      question: '4D BIM 嘅「第 4 維」通常係指？',
-      options: ['顏色', '時間／工期', '天氣'],
-      answer: '時間／工期',
+      name: '上層結構',
+      intro: '上層結構由低層逐層向上建造柱、樑及樓板。4D 是把施工時間連結到模型，用以展示這個次序。樓板內的電線管須在澆築前預埋，避免其後鑿開樓板。',
+      questions: [
+        {
+          question: '4D 施工模擬是把甚麼資料加入模型？',
+          options: ['時間，用以顯示結構逐層向上的施工次序', '只加入簡報動畫效果', '只更改構件顏色', '刪除構件尺寸'],
+          answer: '時間，用以顯示結構逐層向上的施工次序',
+          ok: '正確。4D 把施工時間連結到模型構件，可按進度看出哪一層、哪一個步驟先完成，從而核對次序。',
+          bad: '4D 不是簡報動畫，亦不是只改顏色。它把時間加入模型，用以顯示結構逐層向上的施工次序。',
+        },
+        {
+          question: '學校上層結構較合理的施工次序是哪一項？',
+          options: ['先完成天台，再向下建造地下結構', '由低層逐層向上建造柱、樑及樓板', '先安裝燈具，再建造柱', '各層可不按次序施工，最後才補做地基'],
+          answer: '由低層逐層向上建造柱、樑及樓板',
+          ok: '正確。上層須由下層支承，因此結構一般由低層逐層向上建造柱、樑及樓板，不能倒置施工。',
+          bad: '不能先做天台，亦不能最後才補做地基。上層結構應由低層逐層向上建造柱、樑及樓板，次序不能倒置。',
+        },
+        {
+          question: '為甚麼樓板內的電線管要在澆築時預埋？',
+          options: ['電線管須在混凝土凝固前放入，避免其後鑿開樓板', '電線管可待裝修階段才放入已凝固的混凝土', '預埋只為改善外觀', '結構工程與機電工程沒有關係'],
+          answer: '電線管須在混凝土凝固前放入，避免其後鑿開樓板',
+          ok: '正確。藏於樓板內的電線管屬結構階段的預埋工作，須在混凝土凝固前放入，不是待裝修時才處理。',
+          bad: '電線管不能待裝修時才放入已凝固的混凝土。須在澆築時預埋，避免其後鑿開樓板破壞結構。',
+        },
+      ],
     },
     {
-      name: '新月',
-      question: 'MEP 通常包括邊類系統？',
-      options: ['只包括園林樹木', '機電設備，例如給排水、空調通風、電氣', '只包括地基樁'],
-      answer: '機電設備，例如給排水、空調通風、電氣',
+      name: '天台結構及防水',
+      intro: '上層結構完成至頂層後，建造天台結構，再進行防水及排水。天台設備的基座須先與防水層協調，避免其後安裝時破壞防水，引致滲漏。',
+      questions: [
+        {
+          question: '天台防水應安排在哪個時間？',
+          options: ['天台結構完成之後，並在其後設備安裝可能破壞防水之前完成', '地基開挖之前', '室內家具擺放之後才進行第一次防水', '天台可以不設防水'],
+          answer: '天台結構完成之後，並在其後設備安裝可能破壞防水之前完成',
+          ok: '正確。防水須施作於已完成的天台結構上。其後安裝設備時，須保護已完成的防水層，避免滲漏。',
+          bad: '防水不能在地基之前做，亦不能省略。應在天台結構完成之後，並在設備安裝可能破壞防水之前完成。',
+        },
+        {
+          question: '天台模型應特別檢查哪些項目？',
+          options: ['排水坡度、防水層及設備基座位置', '課室黑板的品牌', '學生校服的顏色', '只檢查門牌編號'],
+          answer: '排水坡度、防水層及設備基座位置',
+          ok: '正確。坡度不足會造成積水；基座位置不當，安裝時容易破壞防水層，因此這三項須一併檢查。',
+          bad: '黑板品牌、校服顏色及門牌都不是天台重點。應檢查排水坡度、防水層及設備基座位置是否協調。',
+        },
+        {
+          question: '若天台設備基座破壞防水層，會有甚麼後果？',
+          options: ['容易引致滲漏，應先在模型協調基座與防水', '只會令顏色不協調', '對建築物使用沒有影響', '只影響工程文件的數量'],
+          answer: '容易引致滲漏，應先在模型協調基座與防水',
+          ok: '正確。防水層被破壞後，雨水可能滲入下層。先在模型協調基座與防水，可減少現場補漏。',
+          bad: '這不只是顏色或文件問題，亦會影響使用。基座破壞防水層容易引致滲漏，應先在模型協調。',
+        },
+      ],
     },
     {
-      name: '尖塔',
-      question: '5D BIM 通常在 4D 之上再加入邊項？',
-      options: ['氣味', '成本／工程量', '衛星定位'],
-      answer: '成本／工程量',
+      name: '外牆、窗及圍護',
+      intro: '主體結構完成後，安裝外牆、窗及圍護，封閉室內空間。其後的室內工程可較少受風雨影響。香港學校一般以外牆及窗組成圍護，並非每一所都採用幕牆。',
+      questions: [
+        {
+          question: '外牆及窗通常在哪個階段安裝？',
+          options: ['主體結構完成、可以封閉外圍之後', '挖掘地基之前', '竣工移交之後', '室內裝修完成後才開始建造結構'],
+          answer: '主體結構完成、可以封閉外圍之後',
+          ok: '正確。外牆及窗須安裝於已完成的結構開口，因此安排在主體結構完成、可以封閉外圍之後。',
+          bad: '外牆及窗不會在挖掘之前或移交之後才安裝。它們須裝於已完成的結構開口，因此在主體結構之後。',
+        },
+        {
+          question: '外牆模型協調，主要是為了避免甚麼問題？',
+          options: ['窗洞、結構開口與外牆位置不一致', '施工時間表的顏色不統一', '文件名稱過長', '簡報頁數不足'],
+          answer: '窗洞、結構開口與外牆位置不一致',
+          ok: '正確。開口位置錯誤，窗及外牆便無法正確安裝，或須修改洞口，因此應先在模型核對位置。',
+          bad: '協調不是為了時間表顏色或文件名稱。主要是避免窗洞、結構開口與外牆位置不一致而無法安裝。',
+        },
+        {
+          question: '圍護完成後，對後續工程有甚麼作用？',
+          options: ['令室內較少受風雨影響，方便其後進行間隔、天花及裝修', '代表學校已可移交使用', '表示可以取消所有系統測試', '只為方便拍攝外觀'],
+          answer: '令室內較少受風雨影響，方便其後進行間隔、天花及裝修',
+          ok: '正確。外圍封閉後，室內環境較適合進行其後工序。但移交仍須經過測試及驗收，不能省略。',
+          bad: '圍護完成不代表可以移交，亦不能取消系統測試。它令室內較少受風雨影響，方便其後室內工程。',
+        },
+      ],
     },
     {
-      name: '平台',
-      question: '設施管理用 BIM，最常需要邊類資料？',
-      options: ['設備位置、型號同保養資訊', '只需要概念草圖', '只需要廣告短片'],
-      answer: '設備位置、型號同保養資訊',
+      name: '機電第一固定安裝',
+      intro: '第一固定安裝是在天花及牆身封閉之前，安裝藏於天花內及牆內的風管、水管及線槽。藍色為給排水、黃色為空調風管、紅色為電氣。此階段適合進行碰撞檢測。',
+      questions: [
+        {
+          question: '機電第一固定安裝主要安裝哪些項目？',
+          options: ['天花內及牆內、尚未封閉前的風管、水管及線槽', '只安裝課室桌椅', '只進行外牆油漆', '只擺放可移動家具'],
+          answer: '天花內及牆內、尚未封閉前的風管、水管及線槽',
+          ok: '正確。第一固定安裝處理隱藏的主幹管線。潔具、燈具及風口則屬其後的第二固定安裝，不在此步。',
+          bad: '桌椅、油漆及家具都不是第一固定安裝。此階段安裝天花內及牆內、尚未封閉前的風管、水管及線槽。',
+        },
+        {
+          question: '為甚麼第一固定安裝要在天花及間隔封閉之前完成？',
+          options: ['封閉後才安裝，往往須拆開已完成的間隔及天花', '因為管線不可以放置在天花內', '第一固定安裝只包括裝飾燈具', '安裝次序對工程沒有影響'],
+          answer: '封閉後才安裝，往往須拆開已完成的間隔及天花',
+          ok: '正確。管線須在仍可到達的空間內安裝。先封閉天花或間隔，其後再安裝管線便須拆卸返工。',
+          bad: '安裝次序會影響工程，管線亦可以放置在天花內。封閉後才安裝，往往須拆開已完成的間隔及天花。',
+        },
+        {
+          question: '碰撞檢測在此階段最常找出哪些問題？',
+          options: ['風管、水管、電氣線槽與樑、牆互相交叉，或淨高不足', '學生的測驗分數', '外牆油漆的批號', '天氣預報'],
+          answer: '風管、水管、電氣線槽與樑、牆互相交叉，或淨高不足',
+          ok: '正確。管線在天花內互相交叉，或令淨高不足，應在安裝前於模型中找出，減少現場返工。',
+          bad: '碰撞檢測不是查看分數、油漆批號或天氣。它找出風管、水管、線槽與樑、牆交叉，或淨高不足。',
+        },
+      ],
     },
     {
-      name: '環礁',
-      question: '在 BIM 做永續分析，常見用途係？',
-      options: ['比較朝向、遮陽或系統對能耗的影響', '計算廣告點擊率', '取代全部現場環保檢測'],
-      answer: '比較朝向、遮陽或系統對能耗的影響',
+      name: '室內間隔及天花',
+      intro: '主要隱藏管線完成第一固定安裝後，才建造室內間隔及天花，分隔課室與走廊，並封閉天花內的管線。封板前須確認管線及檢修口已協調，避免其後拆改。',
+      questions: [
+        {
+          question: '室內間隔牆的主要作用是甚麼？',
+          options: ['分隔課室、走廊及其他房間', '承托整座學校的地基', '取代天台防水層', '作為永久地基使用'],
+          answer: '分隔課室、走廊及其他房間',
+          ok: '正確。間隔牆用以分隔房間，一般不屬於地基，亦不承托整座學校。地基已在工程前期完成。',
+          bad: '間隔牆不是地基，亦不能取代天台防水。它的主要作用是分隔課室、走廊及其他房間，並非承托結構。',
+        },
+        {
+          question: '間隔牆施工前，須與機電核對甚麼？',
+          options: ['牆上開口、預留孔與已安裝管線會否衝突', '只核對牆身顏色', '不必核對，衝突後再拆除', '只核對房間的使用人數'],
+          answer: '牆上開口、預留孔與已安裝管線會否衝突',
+          ok: '正確。管線須穿過或避開間隔牆。先核對開口及預留孔，可避免牆身完成後再開孔，減少拆改。',
+          bad: '不能只核對顏色或人數，亦不宜衝突後才拆除。施工前須核對牆上開口、預留孔與已安裝管線會否衝突。',
+        },
+        {
+          question: '天花封板之前，應確認甚麼？',
+          options: ['天花內的風管、水管、線槽及檢修口已完成並協調', '天花可以先封閉，管線其後再放入', '天花與機電沒有關係', '只確認燈具顏色'],
+          answer: '天花內的風管、水管、線槽及檢修口已完成並協調',
+          ok: '正確。封板後，天花內的管線難以修改。檢修口亦須留在其後可以開啟的位置，方便保養。',
+          bad: '不能先封天花再放入管線，天花與機電亦有關。封板前應確認風管、水管、線槽及檢修口已完成並協調。',
+        },
+      ],
     },
     {
-      name: '裂崖',
-      question: '用 BIM 做安全預演，主要想發現咩？',
-      options: ['潛在的高處、吊運或動線衝突風險', '員工午餐喜好', '股票走勢'],
-      answer: '潛在的高處、吊運或動線衝突風險',
+      name: '裝修及機電第二固定安裝',
+      intro: '間隔及天花完成後，進行地面及牆身裝修，並安裝潔具、燈具、風口等末端設備。這些末端須對準已完成的裝修面。5D 可利用模型數量核對裝修及設備成本。',
+      questions: [
+        {
+          question: '機電第二固定安裝通常包括哪些項目？',
+          options: ['潔具、燈具、風口等與裝修面層配合的末端設備', '地基樁', '挖掘支撐', '地盤圍板'],
+          answer: '潔具、燈具、風口等與裝修面層配合的末端設備',
+          ok: '正確。第二固定安裝是完成面上可見的末端設備，須在裝修面大致完成時對位安裝，避免錯位。',
+          bad: '地基樁、挖掘支撐及地盤圍板都屬前期工程。第二固定安裝包括潔具、燈具、風口等末端設備。',
+        },
+        {
+          question: '為甚麼第二固定安裝要配合裝修？',
+          options: ['末端設備須對準已完成的牆身、天花及地面位置', '第二固定安裝必須在地基之前完成', '裝修完成後，設備可隨意移位而不影響使用', '兩者完全分開，不必對位'],
+          answer: '末端設備須對準已完成的牆身、天花及地面位置',
+          ok: '正確。燈具、風口及潔具的位置須與天花、牆身及地面配合，因此要與裝修一併協調對位。',
+          bad: '第二固定安裝不會在地基之前完成，設備亦不能隨意移位。末端設備須對準已完成的牆身、天花及地面。',
+        },
+        {
+          question: '5D 成本管理在此階段可以怎樣運用？',
+          options: ['按模型數量核對裝修及設備的數量與成本', '只計算學生人數', '取代施工圖則', '自動決定飾面材料的品牌'],
+          answer: '按模型數量核對裝修及設備的數量與成本',
+          ok: '正確。5D 把成本連結到模型數量，方便核對裝修及設備用量與成本，而不是取代施工圖則。',
+          bad: '5D 不是計算學生人數，亦不能取代施工圖則。它按模型數量核對裝修及設備的數量與成本。',
+        },
+      ],
     },
     {
-      name: '群島',
-      question: '共同數據環境（CDE）最主要作用係？',
-      options: ['提供約定的共用平台，管理模型版本同權限', '只用來備份私人相片', '取代所有專業判斷'],
-      answer: '提供約定的共用平台，管理模型版本同權限',
+      name: '測試調試及竣工移交',
+      intro: '工程完成後，須測試機電系統是否按設計運作，再把竣工資料交給學校營運。移交應使用已核對、已發布的最新資料，包括設備的資產及保養資料，避免使用過期版本。',
+      questions: [
+        {
+          question: '測試及調試主要確認甚麼？',
+          options: ['機電系統按設計運作，並記錄測試結果', '只檢查文件封面', '只拍攝竣工照片', '重新進行地基挖掘'],
+          answer: '機電系統按設計運作，並記錄測試結果',
+          ok: '正確。移交前須證明供水、空調及電氣等系統可以正常運作，並保存測試紀錄，供移交核對。',
+          bad: '測試及調試不是只看封面、拍照或重新挖掘。它確認機電系統按設計運作，並記錄測試結果。',
+        },
+        {
+          question: '竣工移交時，資產資料（例如 COBie）有甚麼用途？',
+          options: ['把設備名稱、位置及保養資料交給營運單位', '只保存效果圖', '刪除所有模型資料', '只記錄宣傳資料'],
+          answer: '把設備名稱、位置及保養資料交給營運單位',
+          ok: '正確。學校接手後須保養設備。資產資料說明設備是甚麼、位於何處，以及日後如何保養。',
+          bad: '資產資料不是只保存效果圖或宣傳資料，亦不是刪除模型。它把設備名稱、位置及保養資料交給營運單位。',
+        },
+        {
+          question: '移交模型應使用哪一份資料？',
+          options: ['經核對、已發布的最新竣工資料', '任何一份未經檢查的舊草稿', '只提交沒有資料的效果圖', '各專業各自保留不同版本'],
+          answer: '經核對、已發布的最新竣工資料',
+          ok: '正確。共同數據環境用來區分哪一份是已發布的最新版本，避免營運單位使用過期或未經核對的資料。',
+          bad: '不能使用未經檢查的舊草稿，亦不宜各專業保留不同版本。應使用經核對、已發布的最新竣工資料。',
+        },
+      ],
     },
   ];
   if (QUIZ.length !== 10) throw new Error('quiz');
+  let totalQuestions = 0;
   for (let i = 0; i < 10; i++) {
-    if (QUIZ[i].options.length !== 3 || QUIZ[i].options.indexOf(QUIZ[i].answer) < 0) {
-      throw new Error('quiz ' + i);
+    const island = QUIZ[i];
+    if (!island.questions || island.questions.length !== 3) throw new Error('quiz island ' + i);
+    for (let j = 0; j < 3; j++) {
+      const q = island.questions[j];
+      if (q.options.length !== 4 || q.options.indexOf(q.answer) < 0) throw new Error('quiz ' + i + '-' + j);
+      totalQuestions += 1;
     }
   }
-
+  if (totalQuestions !== 30) throw new Error('quiz total');
   /* BOSS_COPY: official clash copy from BIM內容設計師
      (/workspace/bim-island/boss-clash-copy.md). Ids unchanged. */
   const BOSS_COPY = {
@@ -597,7 +844,7 @@
     progress: (done, total) => '已排除碰撞 ' + done + '/' + total,
     hud: (done, total) => '碰撞檢測 · 已排除 ' + done + '/' + total,
     defeatedTitle: '已擊敗 BIM Boss',
-    defeatedBody: '十件構件已喺主島組裝完成，四處空間衝突亦已排除。給排水、空調風管同電氣管線而家各行其路，安裝同檢修都唔會再撞位。',
+    defeatedBody: '學校工程已按施工次序完成，四處空間衝突亦已排除。給排水、空調風管同電氣管線而家各行其路，安裝同檢修都唔會再撞位。',
     defeatedHint: '所有碰撞已排除，BIM Boss 已被擊敗。機電管線而家各行其路，可以喺主島行近睇清楚。',
     clashes: [
       {
@@ -719,7 +966,13 @@
   const quizTheme = document.getElementById('quiz-theme');
   const quizQ = document.getElementById('quiz-q');
   const quizChoices = document.getElementById('quiz-choices');
+  const quizIntro = document.getElementById('quiz-intro');
+  const quizFeedback = document.getElementById('quiz-feedback');
+  const hudScore = document.getElementById('hud-score');
   const warnEl = document.getElementById('warn');
+  let quizQIndex = 0;
+  let scoreN = 0;
+  let quizLocked = false;
   const okEl = document.getElementById('ok');
   const flashEl = document.getElementById('flash');
   const doneEl = document.getElementById('done');
@@ -866,12 +1119,12 @@
   }
   function makeLabel(n, name, hex) {
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 256;
+    c.width = 768;
+    c.height = 320;
     const g = c.getContext('2d');
-    g.clearRect(0, 0, 512, 256);
+    g.clearRect(0, 0, 768, 320);
     g.fillStyle = 'rgba(6, 14, 28, 0.62)';
-    roundRect(g, 24, 36, 464, 184, 28);
+    roundRect(g, 20, 28, 728, 264, 32);
     g.fill();
     g.strokeStyle = '#' + hex.toString(16).padStart(6, '0');
     g.lineWidth = 8;
@@ -879,19 +1132,39 @@
     g.fillStyle = '#ffffff';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = '800 86px ' + labelFont;
-    g.fillText(String(n), 256, 98);
+    g.font = '800 72px ' + labelFont;
+    g.fillText(String(n), 384, 96);
     g.fillStyle = '#d9fff8';
-    g.font = '650 40px ' + labelFont;
-    g.fillText(name, 256, 162);
+    const maxW = 680;
+    let size = name.length > 10 ? 36 : (name.length > 8 ? 42 : 48);
+    g.font = '700 ' + size + 'px ' + labelFont;
+    if (g.measureText(name).width <= maxW) {
+      g.fillText(name, 384, 210);
+    } else {
+      const mid = Math.ceil(name.length / 2);
+      let a = name.slice(0, mid);
+      let b = name.slice(mid);
+      for (let k = mid - 2; k <= mid + 2; k++) {
+        if (k > 0 && k < name.length && (name[k] === '、' || name[k] === '及')) {
+          a = name.slice(0, k + 1);
+          b = name.slice(k + 1);
+          break;
+        }
+      }
+      size = 34;
+      g.font = '700 ' + size + 'px ' + labelFont;
+      g.fillText(a, 384, 188);
+      g.fillText(b, 384, 232);
+    }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
-    s.scale.set(6.4, 3.2, 1);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false }));
+    s.scale.set(12.4, 5.2, 1);
     s.renderOrder = 3;
     return s;
   }
 
+  const ISLAND_SPRITES = [];
   const crystalGeo = new THREE.ConeGeometry(0.72, 2.5, 5);
   for (let i = 0; i < 10; i++) {
     const isl = ISLANDS[i];
@@ -903,8 +1176,9 @@
     mesh.position.set(isl.x, -2.3, isl.z);
     scene.add(mesh);
     const label = makeLabel(i + 1, QUIZ[i].name, PART_HEX[i]);
-    label.position.set(isl.x, 6.4, isl.z);
+    label.position.set(isl.x, 7.2, isl.z);
     scene.add(label);
+    ISLAND_SPRITES.push(label);
     const ca = isl.ang + (i === 2 ? 0.85 : 0.7);
     const crystal = new THREE.Mesh(i === 1 ? unitBox : crystalGeo, partMats[i]);
     crystal.position.set(isl.x + Math.cos(ca) * 6.3, 1.2, isl.z + Math.sin(ca) * 6.3);
@@ -1572,16 +1846,16 @@
   const tweens = [];
 
   const SEQ_LABELS = [
-    '1F 結構',
-    '2F 結構',
-    '3F 結構',
-    '4F 結構',
-    '5F 結構與封頂',
-    '外牆與幕牆',
-    '內部間隔牆',
-    'MEP 機電管線',
-    '天台機電設備',
-    '竣工',
+    '地盤準備及測量定位',
+    '挖掘及地基',
+    '地下結構及地台',
+    '上層結構',
+    '天台結構及防水',
+    '外牆、窗及圍護',
+    '機電第一固定安裝',
+    '室內間隔及天花',
+    '裝修及機電第二固定安裝',
+    '測試調試及竣工移交',
   ];
   const SQW = 11.2;
   const SQD = 8.6;
@@ -1700,40 +1974,80 @@
       seqStepGroups.push(g);
     }
     const g1 = seqStepGroups[0];
-    seqAddBox(g1, seqMat.foundation, SQW + 0.7, SQFOUND_H, SQD + 0.7, 0, SQBASE + SQFOUND_H * 0.5, 0);
-    const colW = 0.5;
-    const colH1 = SQFH - SQSLAB;
-    const colY1 = SQBASE + SQFOUND_H + colH1 * 0.5;
+    const siteMat = seqCloneMat(seqMat.foundation);
+    siteMat.color.setHex(0x8d7352);
+    const hoardMat = seqCloneMat(seqMat.column);
+    hoardMat.color.setHex(0x2f6fbf);
+    const lineMat = seqCloneMat(seqMat.slab);
+    lineMat.color.setHex(0xf2e27a);
+    seqAddBox(g1, siteMat, SQW + 3.4, 0.12, SQD + 3.4, 0, 0.06, 0);
+    const hoardH = 1.45;
+    const hx = (SQW + 3.2) * 0.5;
+    const hz = (SQD + 3.2) * 0.5;
+    seqAddBox(g1, hoardMat, SQW + 3.2, hoardH, 0.12, 0, hoardH * 0.5, hz);
+    seqAddBox(g1, hoardMat, SQW + 3.2, hoardH, 0.12, 0, hoardH * 0.5, -hz);
+    seqAddBox(g1, hoardMat, 0.12, hoardH, SQD + 3.2, hx, hoardH * 0.5, 0);
+    seqAddBox(g1, hoardMat, 0.12, hoardH, SQD + 3.2, -hx, hoardH * 0.5, 0);
+    for (let ix = 0; ix < SQ_COL_XS.length; ix++) {
+      seqAddBox(g1, lineMat, 0.06, 0.03, SQD + 1.2, SQ_COL_XS[ix], 0.14, 0);
+    }
+    for (let iz = 0; iz < SQ_COL_ZS.length; iz++) {
+      seqAddBox(g1, lineMat, SQW + 1.2, 0.03, 0.06, 0, 0.14, SQ_COL_ZS[iz]);
+    }
+    seqAddBox(g1, hoardMat, 2.2, 1.5, 1.4, -SQW * 0.5 - 0.2, 0.87, SQD * 0.5 + 0.15);
+
+    const g2 = seqStepGroups[1];
+    const pitMat = seqCloneMat(seqMat.foundation);
+    pitMat.color.setHex(0x5a4634);
+    const pileMat = seqCloneMat(seqMat.column);
+    pileMat.color.setHex(0xb7bec6);
+    seqAddBox(g2, pitMat, SQW + 1.1, 0.18, SQD + 1.1, 0, 0.16, 0);
     for (let ix = 0; ix < SQ_COL_XS.length; ix++) {
       for (let iz = 0; iz < SQ_COL_ZS.length; iz++) {
-        seqAddBox(g1, seqMat.column, colW, colH1, colW, SQ_COL_XS[ix], colY1, SQ_COL_ZS[iz]);
+        seqAddCyl(g2, pileMat, 0.22, 0.26, 0.7, SQ_COL_XS[ix], 0.42, SQ_COL_ZS[iz]);
       }
     }
-    seqAddBox(g1, seqMat.slab, SQW, SQSLAB, SQD, 0, seqFloorTop(1) - SQSLAB * 0.5, 0);
 
-    for (let lv = 2; lv <= 5; lv++) {
-      const g = seqStepGroups[lv - 1];
+    const g3 = seqStepGroups[2];
+    seqAddBox(g3, seqMat.foundation, SQW + 0.7, SQFOUND_H, SQD + 0.7, 0, SQBASE + SQFOUND_H * 0.5, 0);
+    for (let ix = 0; ix < SQ_COL_XS.length; ix++) {
+      for (let iz = 0; iz < SQ_COL_ZS.length; iz++) {
+        seqAddBox(g3, seqMat.foundation, 1.15, 0.28, 1.15, SQ_COL_XS[ix], SQBASE + SQFOUND_H + 0.02, SQ_COL_ZS[iz]);
+      }
+    }
+    seqAddBox(g3, seqMat.slab, SQW, SQSLAB, SQD, 0, seqFloorTop(0) + SQSLAB * 0.5, 0);
+
+    const g4 = seqStepGroups[3];
+    const colW = 0.5;
+    for (let lv = 1; lv <= 5; lv++) {
       const colH = SQFH - SQSLAB;
-      const colY = seqFloorTop(lv - 1) + colH * 0.5;
+      const baseY = lv === 1 ? seqFloorTop(0) + SQSLAB : seqFloorTop(lv - 1);
+      const colY = baseY + colH * 0.5;
       for (let ix = 0; ix < SQ_COL_XS.length; ix++) {
         for (let iz = 0; iz < SQ_COL_ZS.length; iz++) {
-          seqAddBox(g, seqMat.column, colW, colH, colW, SQ_COL_XS[ix], colY, SQ_COL_ZS[iz]);
+          seqAddBox(g4, seqMat.column, colW, colH, colW, SQ_COL_XS[ix], colY, SQ_COL_ZS[iz]);
         }
       }
-      const slabMat = lv === 5 ? seqMat.roof : seqMat.slab;
-      const slabW = lv === 5 ? SQW + 0.35 : SQW;
-      const slabD = lv === 5 ? SQD + 0.35 : SQD;
-      const slabH = lv === 5 ? 0.26 : SQSLAB;
-      seqAddBox(g, slabMat, slabW, slabH, slabD, 0, seqFloorTop(lv) - slabH * 0.5, 0);
-      if (lv === 5) {
-        const parH = 0.42;
-        const parY = seqFloorTop(5) + parH * 0.5;
-        seqAddBox(g, seqMat.roof, SQW + 0.35, parH, 0.18, 0, parY, (SQD + 0.35) * 0.5);
-        seqAddBox(g, seqMat.roof, SQW + 0.35, parH, 0.18, 0, parY, -(SQD + 0.35) * 0.5);
-        seqAddBox(g, seqMat.roof, 0.18, parH, SQD + 0.35, (SQW + 0.35) * 0.5, parY, 0);
-        seqAddBox(g, seqMat.roof, 0.18, parH, SQD + 0.35, -(SQW + 0.35) * 0.5, parY, 0);
+      if (lv < 5) {
+        seqAddBox(g4, seqMat.slab, SQW, SQSLAB, SQD, 0, seqFloorTop(lv) - SQSLAB * 0.5, 0);
+        const beamY = seqFloorTop(lv) - SQSLAB - 0.16;
+        seqAddBox(g4, seqMat.column, SQW, 0.22, 0.28, 0, beamY, SQ_COL_ZS[0]);
+        seqAddBox(g4, seqMat.column, SQW, 0.22, 0.28, 0, beamY, SQ_COL_ZS[2]);
       }
     }
+
+    const g5 = seqStepGroups[4];
+    const roofH = 0.26;
+    seqAddBox(g5, seqMat.roof, SQW + 0.35, roofH, SQD + 0.35, 0, seqFloorTop(5) - roofH * 0.5, 0);
+    const waterMat = seqCloneMat(seqMat.roof);
+    waterMat.color.setHex(0x3e4a42);
+    seqAddBox(g5, waterMat, SQW + 0.05, 0.05, SQD + 0.05, 0, seqFloorTop(5) + 0.03, 0);
+    const parH = 0.42;
+    const parY = seqFloorTop(5) + parH * 0.5;
+    seqAddBox(g5, seqMat.roof, SQW + 0.35, parH, 0.18, 0, parY, (SQD + 0.35) * 0.5);
+    seqAddBox(g5, seqMat.roof, SQW + 0.35, parH, 0.18, 0, parY, -(SQD + 0.35) * 0.5);
+    seqAddBox(g5, seqMat.roof, 0.18, parH, SQD + 0.35, (SQW + 0.35) * 0.5, parY, 0);
+    seqAddBox(g5, seqMat.roof, 0.18, parH, SQD + 0.35, -(SQW + 0.35) * 0.5, parY, 0);
 
     const g6 = seqStepGroups[5];
     const wallH = seqFloorTop(5) - (SQBASE + SQFOUND_H);
@@ -1763,49 +2077,100 @@
       }
     }
 
+    // Step 7: MEP first fix (pipes mounted later) + rooftop plant
     const g7 = seqStepGroups[6];
+    g7.name = 'seqMep';
+    const g7plant = g7;
+    const roofY = seqFloorTop(5);
+    const twX = 2.6, twZ = -1.4;
+    const legH = 1.55;
+    for (const [lx, lz] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) {
+      seqAddCyl(g7plant, seqMat.tower, 0.08, 0.08, legH, twX + lx, roofY + legH * 0.5, twZ + lz);
+    }
+    seqAddBox(g7plant, seqMat.tower, 1.35, 0.12, 1.35, twX, roofY + 0.08, twZ);
+    const tank = seqAddCyl(g7plant, seqMat.tank, 0.82, 0.82, 1.15, twX, roofY + legH + 0.15, twZ, seqCyl12);
+    seqAddCyl(g7plant, seqMat.tower, 0.88, 0.12, 0.45, twX, roofY + legH + 0.15 + 0.72, twZ, seqCone);
+    seqAddCyl(g7plant, seqMat.water, 0.06, 0.06, 0.7, twX, roofY + legH + 1.05, twZ);
+    seqAddBox(g7plant, seqMat.plant, 1.6, 0.85, 1.15, -2.8, roofY + 0.5, 1.6);
+    seqAddBox(g7plant, seqMat.plant, 0.9, 0.55, 0.7, -2.8, roofY + 1.15, 1.6);
+    seqAddCyl(g7plant, seqMat.elec, 0.12, 0.18, 0.55, -2.15, roofY + 1.55, 1.6);
+
+    // Step 8: internal partitions + ceilings
+    const g8 = seqStepGroups[7];
     const wallT = 0.1;
     for (let lv = 1; lv <= 5; lv++) {
       const y0 = seqFloorTop(lv - 1);
       const y1 = seqFloorTop(lv) - SQSLAB;
       const h = y1 - y0;
       const cy = y0 + h * 0.5;
-      seqAddBox(g7, seqMat.wall, wallT, h, 3.2, 0.15, cy, -1.7);
-      seqAddBox(g7, seqMat.wall, wallT, h, 2.4, 0.15, cy, 2.15);
-      seqAddBox(g7, seqMat.wall, 4.6, h, wallT, -2.4, cy, 0.35);
-      seqAddBox(g7, seqMat.wall, 3.2, h, wallT, 2.7, cy, -0.55);
+      seqAddBox(g8, seqMat.wall, wallT, h, 3.2, 0.15, cy, -1.7);
+      seqAddBox(g8, seqMat.wall, wallT, h, 2.4, 0.15, cy, 2.15);
+      seqAddBox(g8, seqMat.wall, 4.6, h, wallT, -2.4, cy, 0.35);
+      seqAddBox(g8, seqMat.wall, 3.2, h, wallT, 2.7, cy, -0.55);
+      // simple ceiling slab under the floor above
+      const ceilY = y1 - 0.04;
+      seqAddBox(g8, seqMat.slab, SQW - 0.55, 0.06, SQD - 0.55, 0, ceilY, 0);
     }
 
-    const g8 = seqStepGroups[7];
-    g8.name = 'seqMep';
-
+    // Step 9: finishes + MEP second fix fixtures
     const g9 = seqStepGroups[8];
-    const roofY = seqFloorTop(5);
-    const twX = 2.6, twZ = -1.4;
-    const legH = 1.55;
-    for (const [lx, lz] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) {
-      seqAddCyl(g9, seqMat.tower, 0.08, 0.08, legH, twX + lx, roofY + legH * 0.5, twZ + lz);
+    const finishMat = seqCloneMat(seqMat.slab);
+    finishMat.color.setHex(0xd7c4a3);
+    const doorMat = seqCloneMat(seqMat.column);
+    doorMat.color.setHex(0xc4843c);
+    const bandMat = seqCloneMat(seqMat.wall);
+    bandMat.color.setHex(0xf0f3f6);
+    const frontZ = SQD * 0.5 + 0.12;
+    seqAddBox(g9, finishMat, 3.4, 0.12, 1.5, 0, 0.2, frontZ + 0.9);
+    seqAddBox(g9, finishMat, 2.6, 0.1, 0.7, 0, 0.32, frontZ + 0.35);
+    seqAddBox(g9, doorMat, 1.5, 2.15, 0.12, 0, seqFloorTop(0) + 1.2, frontZ);
+    seqAddBox(g9, bandMat, 3.2, 0.18, 0.7, 0, seqFloorTop(0) + 2.45, frontZ + 0.2);
+    for (let lv = 1; lv <= 4; lv++) {
+      const y = seqFloorTop(lv) - 0.28;
+      seqAddBox(g9, finishMat, SQW - 0.4, 0.08, 0.16, 0, y, SQD * 0.5 + 0.08);
     }
-    seqAddBox(g9, seqMat.tower, 1.35, 0.12, 1.35, twX, roofY + 0.08, twZ);
-    const tank = seqAddCyl(g9, seqMat.tank, 0.82, 0.82, 1.15, twX, roofY + legH + 0.15, twZ, seqCyl12);
-    seqAddCyl(g9, seqMat.tower, 0.88, 0.12, 0.45, twX, roofY + legH + 0.15 + 0.72, twZ, seqCone);
-    seqAddCyl(g9, seqMat.water, 0.06, 0.06, 0.7, twX, roofY + legH + 1.05, twZ);
-    seqAddBox(g9, seqMat.plant, 1.6, 0.85, 1.15, -2.8, roofY + 0.5, 1.6);
-    seqAddBox(g9, seqMat.plant, 0.9, 0.55, 0.7, -2.8, roofY + 1.15, 1.6);
-    seqAddCyl(g9, seqMat.elec, 0.12, 0.18, 0.55, -2.15, roofY + 1.55, 1.6);
+    // second-fix: lights, air outlets, sanitary fittings
+    const lightMat = seqCloneMat(seqMat.elec);
+    lightMat.color.setHex(0xffe08a);
+    lightMat.emissive.setHex(0x6a4a10);
+    const outletMat = seqCloneMat(seqMat.hvac);
+    const sanitaryMat = seqCloneMat(seqMat.water);
+    sanitaryMat.color.setHex(0xdfe7ef);
+    sanitaryMat.emissive.setHex(0x2a3340);
+    for (let lv = 0; lv < 5; lv++) {
+      const yLight = seqFloorTop(lv + 1) - SQSLAB - 0.12;
+      seqAddBox(g9, lightMat, 0.55, 0.06, 0.18, -1.8, yLight, 0.8);
+      seqAddBox(g9, lightMat, 0.55, 0.06, 0.18, 1.8, yLight, -0.6);
+      seqAddBox(g9, outletMat, 0.35, 0.05, 0.35, 0.2, yLight, -1.5);
+      seqAddBox(g9, outletMat, 0.35, 0.05, 0.35, -2.2, yLight, 1.4);
+    }
+    seqAddBox(g9, sanitaryMat, 0.55, 0.42, 0.42, -3.4, seqFloorTop(0) + 0.35, 2.6);
+    seqAddBox(g9, sanitaryMat, 0.42, 0.55, 0.42, -3.4, seqFloorTop(0) + 0.55, 2.05);
+    seqAddCyl(g9, seqMat.water, 0.08, 0.08, 0.35, -3.4, seqFloorTop(0) + 0.95, 2.05);
 
     const g10 = seqStepGroups[9];
+    const signMat = seqCloneMat(seqMat.wall);
+    signMat.color.setHex(0xf7f1de);
+    const litMat = seqCloneMat(seqMat.glassB);
+    litMat.color.setHex(0xffe7a3);
+    litMat.emissive.setHex(0x8a6a22);
+    litMat.opacity = 0.72;
+    seqAddBox(g10, signMat, 3.6, 0.7, 0.1, 0, seqFloorTop(1) + 0.55, SQD * 0.5 + 0.16);
+    seqAddBox(g10, litMat, 1.15, 0.85, 0.06, -2.4, seqFloorTop(1) + 0.7, SQD * 0.5 + 0.14);
+    seqAddBox(g10, litMat, 1.15, 0.85, 0.06, 2.4, seqFloorTop(1) + 0.7, SQD * 0.5 + 0.14);
+    seqAddBox(g10, litMat, 1.15, 0.85, 0.06, -2.4, seqFloorTop(2) + 0.7, SQD * 0.5 + 0.14);
+    seqAddBox(g10, litMat, 1.15, 0.85, 0.06, 2.4, seqFloorTop(2) + 0.7, SQD * 0.5 + 0.14);
     seqGlow = new THREE.Mesh(seqSphere, seqMat.glow);
-    seqGlow.scale.set(2.2, 2.2, 2.2);
-    seqGlow.position.set(0, seqFloorTop(3), 0);
+    seqGlow.scale.set(0.01, 0.01, 0.01);
+    seqGlow.position.set(0, seqFloorTop(5) + 1.2, 0);
     seqGlow.visible = false;
     g10.add(seqGlow);
-    seqGlowLight = new THREE.PointLight(0xffffff, 0, 28, 2);
-    seqGlowLight.position.set(0, seqFloorTop(3), 0);
+    seqGlowLight = new THREE.PointLight(0xfff1c8, 0, 28, 2);
+    seqGlowLight.position.set(0, seqFloorTop(2), SQD * 0.5 + 1.2);
     g10.add(seqGlowLight);
   }
-  function mountMepOnStep8() {
-    const host = seqStepGroups[7];
+  function mountMepOnStep7() {
+    const host = seqStepGroups[6];
     for (let i = 0; i < bossPipeMeshes.length; i++) {
       const p = bossPipeMeshes[i];
       if (!p.pick) continue;
@@ -1849,15 +2214,16 @@
     }
   }
   function showSeqBuilding() {
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       const g = seqStepGroups[i];
       if (!g) continue;
       g.visible = true;
-      g.traverse((obj) => { if (obj.isMesh) obj.visible = true; });
+      g.traverse((obj) => { if (obj.isMesh && obj !== seqGlow) obj.visible = true; });
     }
+    if (seqGlow) seqGlow.visible = false;
   }
   buildSeqGeometry();
-  mountMepOnStep8();
+  mountMepOnStep7();
 
   function appearGroup(group, instant) {
     group.visible = true;
@@ -1980,9 +2346,10 @@
     showSeqBuilding();
     seqStepGroups[9].visible = true;
     if (seqGlow) {
-      seqGlow.visible = true;
-      seqGlow.scale.set(1.2, 1.2, 1.2);
+      seqGlow.visible = false;
+      seqGlow.scale.set(0.01, 0.01, 0.01);
     }
+    if (seqStepGroups[9]) seqStepGroups[9].visible = true;
     if (seqGlowLight) seqGlowLight.intensity = instant ? 1.6 : 0.2;
     seqDoneEl.textContent = '🏆 竣工！';
     seqDoneEl.classList.add('open');
@@ -2040,6 +2407,10 @@
     seqPhase = 'play';
     seqPaused = false;
     seqStep = 0;
+    for (let i = 0; i < seqStepGroups.length; i++) {
+      if (seqStepGroups[i]) seqStepGroups[i].visible = false;
+    }
+    if (seqGlow) seqGlow.visible = false;
     seqTimer = 0;
     pendingDone = false;
     seqPanel.classList.add('open');
@@ -2087,6 +2458,9 @@
   }
   function launchPart(i) {
     playSfx('pickup');
+    if (seqStepGroups[i]) appearGroup(seqStepGroups[i], false);
+    if (i === 9 && seqStepGroups[9]) seqStepGroups[9].visible = true;
+    return;
     const m = parts[i];
     const isl = ISLANDS[i];
     m.visible = true;
@@ -2178,7 +2552,8 @@
     arrow.visible = true;
   }
   function updateHud() {
-    hudCount.textContent = '已組裝 ' + solvedN + '/10';
+    hudCount.textContent = '已施工 ' + solvedN + '/10';
+    if (hudScore) hudScore.textContent = '得分 ' + scoreN + '/30';
     if (bossPhase === 'fight' || bossPhase === 'intro') {
       hudNext.textContent = BOSS_COPY.hud(bossResolved, bossClashes.length);
     } else if (bossPhase === 'won') {
@@ -2509,7 +2884,7 @@
       camera.updateProjectionMatrix();
     }
   }
-  function onCorrect() {
+  function completeIsland() {
     const i = active;
     if (i < 0 || i > 9 || ISLANDS[i].solved) return;
     ISLANDS[i].solved = true;
@@ -2523,23 +2898,37 @@
       showArrow(next);
       placeBlueprint(next);
       active = next;
+      quizQIndex = 0;
       startCine(i, next);
     } else {
       blueprint.visible = false;
       arrow.visible = false;
       active = -1;
+      quizQIndex = 0;
       pendingDone = true;
       lightUpBuilding();
       startCine(i, -1);
     }
     updateHud();
   }
-  function openQuiz() {
-    const q = QUIZ[active];
-    quizTheme.textContent = '島 ' + (active + 1) + ' · ' + q.name;
+  function renderQuizQuestion() {
+    const island = QUIZ[active];
+    const q = island.questions[quizQIndex];
+    quizTheme.textContent = '島 ' + (active + 1) + ' · ' + island.name + '（題 ' + (quizQIndex + 1) + '/3）';
+    if (quizQIndex === 0) {
+      quizIntro.hidden = false;
+      quizIntro.textContent = island.intro || '';
+    } else {
+      quizIntro.hidden = true;
+      quizIntro.textContent = '';
+    }
+    quizFeedback.hidden = true;
+    quizFeedback.textContent = '';
+    quizFeedback.classList.remove('bad');
     quizQ.textContent = q.question;
     quizChoices.replaceChildren();
-    for (let i = 0; i < 3; i++) {
+    quizLocked = false;
+    for (let i = 0; i < q.options.length; i++) {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = q.options[i];
@@ -2547,19 +2936,46 @@
       b.addEventListener('click', () => choose(opt, b));
       quizChoices.appendChild(b);
     }
+  }
+  function openQuiz() {
+    if (active < 0 || active > 9) return;
+    if (!ISLANDS[active] || ISLANDS[active].solved) return;
+    quizQIndex = 0;
+    renderQuizQuestion();
     quizEl.classList.add('open');
     quizOpen = true;
   }
   function choose(opt, btn) {
-    if (!quizOpen) return;
-    if (opt === QUIZ[active].answer) {
+    if (!quizOpen || quizLocked) return;
+    const island = QUIZ[active];
+    const q = island.questions[quizQIndex];
+    if (opt === q.answer) {
+      quizLocked = true;
       playSfx('success');
-      quizOpen = false;
-      quizEl.classList.remove('open');
-      onCorrect();
+      scoreN += 1;
+      btn.classList.add('ok');
+      quizFeedback.hidden = false;
+      quizFeedback.classList.remove('bad');
+      quizFeedback.textContent = q.ok;
+      updateHud();
+      const buttons = quizChoices.querySelectorAll('button');
+      for (let i = 0; i < buttons.length; i++) buttons[i].disabled = true;
+      setTimeout(() => {
+        if (quizQIndex < 2) {
+          quizQIndex += 1;
+          renderQuizQuestion();
+        } else {
+          quizOpen = false;
+          quizEl.classList.remove('open');
+          completeIsland();
+        }
+      }, 1100);
     } else {
       playSfx('error');
       btn.classList.add('bad');
+      quizFeedback.hidden = false;
+      quizFeedback.classList.add('bad');
+      quizFeedback.textContent = q.bad;
       warnEl.classList.add('show');
       flashEl.classList.add('show');
       warnUntil = performance.now() + 1500;
@@ -2592,6 +3008,120 @@
     wantLX = boy.position.x + fx * CAM_AHEAD;
     wantLY = 1.7;
     wantLZ = boy.position.z + fz * CAM_AHEAD;
+  }
+
+
+  // Island labels: original sprites. Hide a label when its island is off screen;
+  // shift a visible island's label inward only as far as needed to stay readable.
+  const _lbV = new THREE.Vector3();
+  const _lbR = new THREE.Vector3();
+  const _lbU = new THREE.Vector3();
+  const _lbF = new THREE.Vector3();
+  const _lbT = new THREE.Vector3();
+  function lbObstacles() {
+    const out = [];
+    const push = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out.push({ l: r.left - 3, t: r.top - 3, r: r.right + 3, b: r.bottom + 3 });
+    };
+    push('#hud');
+    push('#minimap-wrap');
+    push('#seq-panel');
+    push('#joy');
+    push('#hint');
+    return out;
+  }
+  function lbBuildingBox(W, H) {
+    if (seqPhase !== 'play') return null;
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity, any = false;
+    const hw = SQW / 2 + 1.2;
+    const hd = SQD / 2 + 1.2;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [-1.5, 17]) {
+      _lbT.set(sx * hw, y, sz * hd).project(camera);
+      if (_lbT.z > 1) continue;
+      const x = (_lbT.x * 0.5 + 0.5) * W;
+      const yy = (-_lbT.y * 0.5 + 0.5) * H;
+      l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, yy); b = Math.max(b, yy);
+      any = true;
+    }
+    return any ? { l: l - 4, t: t - 4, r: r + 4, b: b + 4 } : null;
+  }
+  function updateIslandLabels() {
+    const W = window.innerWidth;
+    const H = Math.max(1, window.innerHeight);
+    camera.updateMatrixWorld();
+    const m = camera.matrixWorld.elements;
+    _lbR.set(m[0], m[1], m[2]).normalize();
+    _lbU.set(m[4], m[5], m[6]).normalize();
+    _lbF.set(-m[8], -m[9], -m[10]).normalize();
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const obs = lbObstacles();
+    const bld = lbBuildingBox(W, H);
+    const M = 6;
+    const placed = [];
+    for (let i = 0; i < ISLAND_SPRITES.length; i++) {
+      const lab = ISLAND_SPRITES[i];
+      const isl = ISLANDS[i];
+      lab.position.set(isl.x, 7.2, isl.z);
+      let inView = false;
+      for (const y of [-4.6, 0, 2]) {
+        _lbT.set(isl.x, y, isl.z);
+        _lbV.copy(_lbT).sub(camera.position);
+        const depth = _lbV.dot(_lbF);
+        if (depth <= 0.5) continue;
+        _lbT.project(camera);
+        const cx = (_lbT.x * 0.5 + 0.5) * W;
+        const cy = (-_lbT.y * 0.5 + 0.5) * H;
+        const rad = SMALL_R * 0.5 * H / (depth * tan);
+        if (cx + rad > 0 && cx - rad < W && cy + rad * 0.6 > 0 && cy - rad * 0.6 < H) { inView = true; break; }
+      }
+      if (!inView) { lab.visible = false; continue; }
+      _lbV.copy(lab.position).sub(camera.position);
+      const depth = _lbV.dot(_lbF);
+      if (depth <= 0.5) { lab.visible = false; continue; }
+      lab.visible = true;
+      const ppu = 0.5 * H / (depth * tan);
+      const halfW = lab.scale.x * (728 / 768) * 0.5 * ppu;
+      const halfH = lab.scale.y * (264 / 320) * 0.5 * ppu;
+      _lbT.copy(lab.position).project(camera);
+      const ox = (_lbT.x * 0.5 + 0.5) * W;
+      const oy = (-_lbT.y * 0.5 + 0.5) * H;
+      const blockers = (bld ? obs.concat([bld]) : obs).concat(placed);
+      const fits = (x, y) => x - halfW >= M && x + halfW <= W - M && y - halfH >= M && y + halfH <= H - M;
+      const clear = (x, y) => fits(x, y) && !blockers.some((o) => x + halfW > o.l + 0.01 && x - halfW < o.r - 0.01 && y + halfH > o.t + 0.01 && y - halfH < o.b - 0.01);
+      let cx = ox;
+      let cy = oy;
+      if (!clear(ox, oy)) {
+        // Candidate spots: clamped original, and just outside each screen edge / blocker edge.
+        const xs = [ox, Math.max(M + halfW, Math.min(W - M - halfW, ox))];
+        const ys = [oy, Math.max(M + halfH, Math.min(H - M - halfH, oy))];
+        for (const o of blockers) {
+          xs.push(o.l - halfW, o.r + halfW);
+          ys.push(o.t - halfH, o.b + halfH);
+        }
+        let best = null;
+        let bestD = Infinity;
+        for (const x of xs) for (const y of ys) {
+          if (!clear(x, y)) continue;
+          const d = Math.hypot(x - ox, y - oy);
+          if (d < bestD) { bestD = d; best = { x, y }; }
+        }
+        if (best) { cx = best.x; cy = best.y; }
+        else {
+          cx = Math.max(M + halfW, Math.min(W - M - halfW, ox));
+          cy = Math.max(M + halfH, Math.min(H - M - halfH, oy));
+        }
+      }
+      if (lab.visible) placed.push({ l: cx - halfW - 3, t: cy - halfH - 3, r: cx + halfW + 3, b: cy + halfH + 3 });
+      if (cx !== ox || cy !== oy) {
+        lab.position.addScaledVector(_lbR, (cx - ox) / ppu);
+        lab.position.addScaledVector(_lbU, -(cy - oy) / ppu);
+      }
+    }
   }
 
   placeBlueprint(0);
@@ -2972,8 +3502,8 @@
     else if (bossPhase === 'fight') nextHint = BOSS_COPY.fightHint;
     else if (seqPhase === 'play' && seqStep === 10) nextHint = '🏆 竣工！';
     else if (seqPhase === 'play') nextHint = '4D 施工時間軸  ' + seqStep + '/10 · ' + (SEQ_LABELS[seqStep - 1] || '');
-    else if (doneShown && doneEl.classList.contains('open')) nextHint = '十件構件已在主島組裝完成';
-    else if (cineT > 0) nextHint = pendingDone ? '最後一件構件飛往主島' : '構件飛往主島，黃色箭嘴指向下一座島';
+    else if (doneShown && doneEl.classList.contains('open')) nextHint = '學校工程已按施工次序完成';
+    else if (cineT > 0) nextHint = pendingDone ? '最後一步施工完成' : '主島進行下一步施工，黃色箭嘴指向下一座島';
     else if (quizOpen) nextHint = '選擇一個答案';
     else if (nearBlueprint) nextHint = '點擊發光的 BIM 藍圖';
     else nextHint = 'WASD 或左下搖桿移動，拖曳畫面轉向。走到解鎖島上的 BIM 藍圖。';
@@ -2990,6 +3520,7 @@
     else if (nearBlueprint) st = 'near';
     setState(st);
 
+    updateIslandLabels();
     renderer.render(scene, camera);
     if (!ready) {
       ready = true;
@@ -3002,8 +3533,9 @@
       ISLANDS[i].unlocked = true;
       ISLANDS[i].solved = true;
       dismissShield(i);
+      if (seqStepGroups[i]) appearGroup(seqStepGroups[i], true);
       const m = parts[i];
-      m.visible = true;
+      m.visible = false;
       m.position.set(DOCK[i][0], DOCK[i][1], DOCK[i][2]);
       m.scale.set(1, 1, 1);
       m.rotation.set(0, 0, 0);
@@ -3073,6 +3605,19 @@
       hideVictory: () => hideVictory(),
       lit: () => buildingLit,
       play: (name) => playSfx(name),
+    };
+    window.__QUIZ_DEBUG = {
+      open: (island) => {
+        if (typeof island === 'number') active = island;
+        if (active < 0) active = 0;
+        ISLANDS[active].solved = false;
+        ISLANDS[active].unlocked = true;
+        quizQIndex = 0;
+        quizLocked = false;
+        openQuiz();
+      },
+      index: () => quizQIndex,
+      score: () => scoreN,
     };
     window.__SEQ_DEBUG = {
       step: () => seqStep,
