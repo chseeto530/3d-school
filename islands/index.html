@@ -528,7 +528,7 @@
       }
     }
   </style>
-  <script>console.info('isl13');</script>
+  <script>console.info('isl14');</script>
 </head>
 <body>
   <div id="view"></div>
@@ -2299,8 +2299,10 @@
   }
 
   // Slow reveal: during step review the newly built step assembles piece by piece
-  // over about 3.4 s, so the player can see what was just added. No auto-advance.
+  // over about 3.4 s, so the player can see what was just added.
+  // After the reveal, hold the finished step, then go to the next island automatically.
   const REVEAL_DUR = 3.4;
+  const REVIEW_HOLD = 2.4;
   let stepReveal = null;
   let reviewGhost = false;
   function revealEase(u) { return u * u * (3 - 2 * u); }
@@ -3121,7 +3123,7 @@
     seqLabel.textContent = (i + 1) + '/10 · ' + (SEQ_LABELS[i] || '');
     seqPanel.classList.add('open');
     stepNextBtn.textContent = next >= 0 ? '下一島' : '繼續';
-    stepNextBtn.classList.add('show');
+    stepNextBtn.classList.remove('show');
     document.body.dataset.stepReview = String(i + 1);
     if (camera.fov !== 62) {
       camera.fov = 62;
@@ -3824,6 +3826,7 @@
       }
       wantX = cineX; wantY = cineY; wantZ = cineZ;
       wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
+      if (reviewCamT >= REVEAL_DUR + REVIEW_HOLD) continueFromStepReview();
     } else if (cineT > 0) {
       cineT -= dt;
       if (cineT < 0) cineT = 0;
@@ -3885,7 +3888,7 @@
     else if (seqPhase === 'play' && seqStep === 10) nextHint = '🏆 竣工！';
     else if (seqPhase === 'play') nextHint = '4D 施工時間軸  ' + seqStep + '/10 · ' + (SEQ_LABELS[seqStep - 1] || '');
     else if (doneShown && doneEl.classList.contains('open')) nextHint = '學校工程已按施工次序完成';
-    else if (stepReview) nextHint = stepReviewNext >= 0 ? '主島已完成這一步施工，看清楚後按「下一島」' : '主島已完成最後一步施工，看清楚後按「繼續」';
+    else if (stepReview) nextHint = stepReviewNext >= 0 ? '主島已完成這一步施工，看清楚後會自動前往下一島' : '主島已完成最後一步施工，看清楚後會自動繼續';
     else if (cineT > 0) nextHint = pendingDone ? '最後一步施工完成' : '主島進行下一步施工，黃色箭嘴指向下一座島';
     else if (quizOpen) nextHint = '選擇一個答案';
     else if (nearBlueprint) nextHint = '點擊發光的 BIM 藍圖';
