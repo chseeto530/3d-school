@@ -528,7 +528,7 @@
       }
     }
   </style>
-  <script>console.info('isl12');</script>
+  <script>console.info('isl13');</script>
 </head>
 <body>
   <div id="view"></div>
@@ -971,16 +971,18 @@
   window.addEventListener('keydown', unlockOnce, { capture: true, once: true });
 
 
-  const MAIN_R = 30;
-  const SMALL_R = 10;
-  const ORBIT = 52;
-  const BR_IN = 26.4;
+  const MAIN_R = 22; // middle island platform made smaller (was 30); the school keeps its size
+  const SMALL_R = 5.6; // quiz islands smaller again (isl15: 7.6, original 10)
+  const ISL_K = SMALL_R / 10; // quiz-island decorations scale with the island
+  const ORBIT = 32; // ring moved in so the bridge over the gap stays as short as isl15 after the main island shrank
+  const BR_IN = 18.4; // bridges start on the smaller main island (was 26.4)
   const BR_OUT = ORBIT - SMALL_R + 3.4;
   const BR_MID = (BR_IN + BR_OUT) * 0.5;
   const BR_LEN = BR_OUT - BR_IN;
   const BODY = 0.42;
-  const SHIELD_R = 11.8;
-  const NEAR2 = 8.2 * 8.2;
+  const SHIELD_R = 7.4;
+  const NEAR2 = 8.8 * 8.8;
+  const BP_IN = 3.6; // blueprint shifted toward the bridge so the question is reached sooner
   const SPEED = 11;
   const CAM_DIST = 20;
   const CAM_SHOULDER = 3.1;
@@ -1117,8 +1119,8 @@
   scene.add(moon);
 
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
-  const mainGeo = new THREE.CylinderGeometry(MAIN_R, 22, 8, 10);
-  const smallGeo = new THREE.CylinderGeometry(SMALL_R, 7.1, 4.6, 8);
+  const mainGeo = new THREE.CylinderGeometry(MAIN_R, 22 * MAIN_R / 30, 8, 10);
+  const smallGeo = new THREE.CylinderGeometry(SMALL_R, 5.4 * SMALL_R / 7.6, 4.6, 8);
   const mainMat = new THREE.MeshLambertMaterial({ color: 0x2f8f72, flatShading: true });
   const main = new THREE.Mesh(mainGeo, mainMat);
   main.position.y = -4;
@@ -1218,12 +1220,12 @@
     mesh.position.set(isl.x, -2.3, isl.z);
     scene.add(mesh);
     const label = makeLabel(i + 1, QUIZ[i].name, PART_HEX[i]);
-    label.position.set(isl.x, 7.2, isl.z);
+    label.position.set(isl.x, 6.6, isl.z);
     scene.add(label);
     ISLAND_SPRITES.push(label);
     const ca = isl.ang + (i === 2 ? 0.85 : 0.7);
     const crystal = new THREE.Mesh(i === 1 ? unitBox : crystalGeo, partMats[i]);
-    crystal.position.set(isl.x + Math.cos(ca) * 6.3, 1.2, isl.z + Math.sin(ca) * 6.3);
+    crystal.position.set(isl.x + Math.cos(ca) * 6.3 * ISL_K, 1.2, isl.z + Math.sin(ca) * 6.3 * ISL_K);
     if (i === 1) crystal.scale.set(1.1, 0.55, 3.6);
     else crystal.scale.y = 0.75 + (i % 4) * 0.28;
     crystal.rotation.y = isl.ang;
@@ -1231,25 +1233,25 @@
     if (i === 2) {
       const c2 = new THREE.Mesh(crystalGeo, partMats[i]);
       const a2 = isl.ang - 0.85;
-      c2.position.set(isl.x + Math.cos(a2) * 6.2, 1.85, isl.z + Math.sin(a2) * 6.2);
+      c2.position.set(isl.x + Math.cos(a2) * 6.2 * ISL_K, 1.85, isl.z + Math.sin(a2) * 6.2 * ISL_K);
       c2.scale.y = 1.45;
       scene.add(c2);
     }
   }
 
   const shoreMat = new THREE.MeshLambertMaterial({ color: 0xd2c09a, flatShading: true });
-  const mainShore = new THREE.Mesh(new THREE.RingGeometry(28.6, 33.2, 28), shoreMat);
+  const mainShore = new THREE.Mesh(new THREE.RingGeometry(MAIN_R - 1.4, MAIN_R + 3.2, 28), shoreMat);
   mainShore.rotation.x = -Math.PI / 2;
   mainShore.position.y = 0.045;
   scene.add(mainShore);
   const foam = new THREE.Mesh(
-    new THREE.RingGeometry(32.6, 34.4, 28),
+    new THREE.RingGeometry(MAIN_R + 2.6, MAIN_R + 4.4, 28),
     new THREE.MeshBasicMaterial({ color: 0xd7f3ee, transparent: true, opacity: 0.55, depthWrite: false })
   );
   foam.rotation.x = -Math.PI / 2;
   foam.position.y = -2.32;
   scene.add(foam);
-  const smallShore = new THREE.InstancedMesh(new THREE.RingGeometry(9.15, 11.35, 14), shoreMat, 10);
+  const smallShore = new THREE.InstancedMesh(new THREE.RingGeometry(9.15 * ISL_K, 11.35 * ISL_K, 14), shoreMat, 10);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < 10; i++) {
     dummy.position.set(ISLANDS[i].x, 0.05, ISLANDS[i].z);
@@ -1296,20 +1298,20 @@
     const ba = a + 0.42;
     bushSpots.push([Math.cos(ba) * br, 0.32, Math.sin(ba) * br, 0, ba, 0, 0.55, 0.38, 0.55, 0x3a9a58]);
     const isl = ISLANDS[i];
-    const ox = isl.x + Math.cos(isl.ang) * 6.1;
-    const oz = isl.z + Math.sin(isl.ang) * 6.1;
+    const ox = isl.x + Math.cos(isl.ang) * 6.1 * ISL_K;
+    const oz = isl.z + Math.sin(isl.ang) * 6.1 * ISL_K;
     trunkSpots.push([ox, 0.48, oz, 0, isl.ang, 0, 0.16, 0.95, 0.16]);
     leafSpots.push([ox, 1.45, oz, 0, isl.ang, 0, 0.7, 1.05, 0.7, 0x34985a]);
-    const sx = isl.x + Math.cos(isl.ang + 1.4) * 5.4;
-    const sz = isl.z + Math.sin(isl.ang + 1.4) * 5.4;
+    const sx = isl.x + Math.cos(isl.ang + 1.4) * 5.4 * ISL_K;
+    const sz = isl.z + Math.sin(isl.ang + 1.4) * 5.4 * ISL_K;
     bushSpots.push([sx, 0.28, sz, 0, i, 0, 0.42, 0.3, 0.42, 0x2f7d48]);
     const gap = ISLANDS[i].ang + Math.PI / 10;
     rockSpots.push([
-      Math.cos(gap) * 37.2, -0.35, Math.sin(gap) * 37.2,
+      Math.cos(gap) * ((MAIN_R + ORBIT - SMALL_R) * 0.5 + 1), -0.35, Math.sin(gap) * ((MAIN_R + ORBIT - SMALL_R) * 0.5 + 1),
       0.4, gap, 0.2, 0.9, 0.55, 0.75, 0x6d7c86,
     ]);
     rockSpots.push([
-      isl.x + Math.cos(isl.ang - 1.5) * 7.4, 0.22, isl.z + Math.sin(isl.ang - 1.5) * 7.4,
+      isl.x + Math.cos(isl.ang - 1.5) * 7.4 * ISL_K, 0.22, isl.z + Math.sin(isl.ang - 1.5) * 7.4 * ISL_K,
       0.6, i, 0.3, 0.45, 0.32, 0.4, 0x7d8b90,
     ]);
   }
@@ -1348,6 +1350,7 @@
     ring.position.y = 0.22;
     ring.renderOrder = 1;
     g.add(dome, ring);
+    g.scale.set(SHIELD_R / 11.8, 1, SHIELD_R / 11.8);
     g.position.set(ISLANDS[i].x, 0.05, ISLANDS[i].z);
     g.userData.k = 1;
     scene.add(g);
@@ -2294,6 +2297,162 @@
       });
     });
   }
+
+  // Slow reveal: during step review the newly built step assembles piece by piece
+  // over about 3.4 s, so the player can see what was just added. No auto-advance.
+  const REVEAL_DUR = 3.4;
+  let stepReveal = null;
+  let reviewGhost = false;
+  function revealEase(u) { return u * u * (3 - 2 * u); }
+  function ghostFacade(on) {
+    const host = seqStepGroups[5];
+    if (!host) return;
+    reviewGhost = on;
+    host.traverse((obj) => {
+      if (!obj.isMesh || !obj.material || !obj.material.userData) return;
+      if (!obj.material.userData.glass || obj.material === seqMat.glow) return;
+      const base = obj.material.userData.baseOpacity;
+      if (!(base > 0)) return;
+      obj.material.transparent = true;
+      obj.material.depthWrite = false;
+      obj.material.opacity = on ? base * 0.1 : base;
+    });
+  }
+  // Interior review: fade floor slabs of steps 3-5 so work on lower floors is visible.
+  let reviewSlabGhost = false;
+  const slabGhostSaved = [];
+  function ghostSlabs(on) {
+    if (on === reviewSlabGhost) return;
+    reviewSlabGhost = on;
+    if (on) {
+      slabGhostSaved.length = 0;
+      for (const gi of [2, 3, 4]) {
+        const g = seqStepGroups[gi];
+        if (!g || !g.visible) continue;
+        g.traverse((m) => {
+          if (!m.isMesh || !m.material || m === seqGlow) return;
+          const mat = m.material;
+          if (mat.userData && mat.userData.glass) return;
+          slabGhostSaved.push({ mat, t: mat.transparent, o: mat.opacity, d: mat.depthWrite });
+          mat.transparent = true;
+          mat.depthWrite = false;
+          mat.opacity = 0.22;
+        });
+      }
+    } else {
+      for (const s of slabGhostSaved) { s.mat.transparent = s.t; s.mat.opacity = s.o; s.mat.depthWrite = s.d; }
+      slabGhostSaved.length = 0;
+    }
+  }
+  // Interior steps (7-9): tint the new pieces warm orange while reviewing so they
+  // read clearly against the slabs and columns; restored on 下一島 / 繼續.
+  let reviewHi = null;
+  const HI_COLOR = new THREE.Color(0xff8a1f);
+  function highlightNew(group, on) {
+    if (!on) {
+      if (reviewHi) for (const h of reviewHi) { h.m.material.color.copy(h.c); h.m.material.emissive.copy(h.e); }
+      reviewHi = null;
+      return;
+    }
+    reviewHi = [];
+    group.traverse((m) => {
+      if (!m.isMesh || m === seqGlow || m.material === hitMat) return;
+      const mat = m.material;
+      if (!mat || !mat.color || !mat.emissive || !mat.userData.seqClone) return;
+      reviewHi.push({ m, c: mat.color.clone(), e: mat.emissive.clone() });
+      mat.color.copy(HI_COLOR);
+      mat.emissive.copy(HI_COLOR).multiplyScalar(0.45);
+    });
+  }
+  function startStepReveal(i) {
+    finishStepReveal();
+    const group = seqStepGroups[i];
+    if (!group) return;
+    for (let k = seqAnims.length - 1; k >= 0; k--) {
+      let p = seqAnims[k].mesh;
+      while (p && p !== group) p = p.parent;
+      if (p === group) seqAnims.splice(k, 1);
+    }
+    group.visible = true;
+    const meshes = [];
+    group.traverse((m) => {
+      if (!m.isMesh || m === seqGlow) return;
+      if (m.material === hitMat) return;
+      if (!m.userData.rvBase) {
+        m.userData.rvBase = {
+          px: m.position.x, py: m.position.y, pz: m.position.z,
+          sx: m.scale.x, sy: m.scale.y, sz: m.scale.z,
+        };
+      }
+      meshes.push(m);
+    });
+    // Build order: bottom to top, so the step reads as being assembled.
+    meshes.sort((a, b) => a.userData.rvBase.py - b.userData.rvBase.py);
+    const items = [];
+    const span = 1.5;
+    const each = REVEAL_DUR - span;
+    meshes.forEach((m, idx) => {
+      const mat = m.material;
+      const targetOp = (mat && mat.userData && mat.userData.baseOpacity != null) ? mat.userData.baseOpacity : 1;
+      const glass = !!(mat && mat.userData.glass);
+      const base = m.userData.rvBase;
+      const delay = meshes.length > 1 ? span * idx / (meshes.length - 1) : 0;
+      if (mat) { mat.transparent = true; mat.opacity = 0; }
+      m.visible = false;
+      items.push({ m, mat, base, targetOp, glass, delay, dur: each });
+    });
+    stepReveal = { i, items, t: 0 };
+    if (i === 7) highlightNew(group, true);
+    // Steps inside the finished envelope: make the facade see-through while reviewing.
+    if (i >= 6 && i <= 8 && seqStepGroups[5] && seqStepGroups[5].visible) ghostFacade(true);
+    ghostSlabs(i >= 6 && i <= 8);
+  }
+  function applyRevealItem(it, u) {
+    const e = revealEase(u);
+    const b = it.base;
+    const m = it.m;
+    m.visible = u > 0;
+    m.position.set(b.px, b.py - 1.6 * (1 - e), b.pz);
+    const g = 0.35 + 0.65 * e;
+    m.scale.set(b.sx * g, b.sy * (0.2 + 0.8 * e), b.sz * g);
+    if (it.mat) it.mat.opacity = it.targetOp * Math.min(1, e * 1.6);
+  }
+  function restoreRevealItem(it) {
+    const b = it.base;
+    it.m.visible = true;
+    it.m.position.set(b.px, b.py, b.pz);
+    it.m.scale.set(b.sx, b.sy, b.sz);
+    if (it.mat) {
+      it.mat.opacity = it.targetOp;
+      if (!it.glass) {
+        it.mat.transparent = false;
+        it.mat.opacity = 1;
+      }
+    }
+  }
+  function tickStepReveal(dt) {
+    if (!stepReveal) return;
+    const rv = stepReveal;
+    rv.t += dt;
+    let done = true;
+    for (const it of rv.items) {
+      let u = (rv.t - it.delay) / it.dur;
+      if (u < 0) u = 0;
+      if (u > 1) u = 1; else done = false;
+      if (u >= 1) restoreRevealItem(it);
+      else applyRevealItem(it, u);
+    }
+    if (done) stepReveal = null;
+  }
+  function finishStepReveal() {
+    if (stepReveal) {
+      for (const it of stepReveal.items) restoreRevealItem(it);
+      stepReveal = null;
+    }
+    if (reviewGhost) ghostFacade(false);
+    ghostSlabs(false);
+    highlightNew(null, false);
+  }
   function tickSeqAnims(dt) {
     for (let i = seqAnims.length - 1; i >= 0; i--) {
       const a = seqAnims[i];
@@ -2498,9 +2657,12 @@
       }
     }
   }
-  function launchPart(i) {
+  function launchPart(i, slow) {
     playSfx('pickup');
-    if (seqStepGroups[i]) appearGroup(seqStepGroups[i], false);
+    if (seqStepGroups[i]) {
+      if (slow) startStepReveal(i);
+      else appearGroup(seqStepGroups[i], false);
+    }
     if (i === 9 && seqStepGroups[9]) seqStepGroups[9].visible = true;
     return;
     const m = parts[i];
@@ -2584,7 +2746,9 @@
 
   function placeBlueprint(i) {
     const isl = ISLANDS[i];
-    blueprint.position.set(isl.x, 0, isl.z);
+    const bpLen = Math.hypot(isl.x, isl.z);
+    const bpR = bpLen - BP_IN;
+    blueprint.position.set(isl.x / bpLen * bpR, 0, isl.z / bpLen * bpR);
     blueprint.rotation.set(0, Math.atan2(-isl.x, -isl.z), 0);
     blueprint.visible = true;
   }
@@ -2911,6 +3075,7 @@
   // Step review: after an island is completed, hold the camera on the main island
   // so the player sees the new construction step before choosing to continue.
   let stepReview = false;
+  let reviewCamT = 0;
   let stepReviewFrom = -1;
   let stepReviewNext = -1;
   const stepNextBtn = document.getElementById('step-next');
@@ -2947,6 +3112,7 @@
   }
   function showStepReview(i, next) {
     stepReview = true;
+    reviewCamT = 0;
     stepReviewFrom = i;
     stepReviewNext = next;
     cineT = 0;
@@ -2974,6 +3140,7 @@
     seqPanel.classList.remove('open');
     if (seqKickerEl) seqKickerEl.textContent = '4D 施工時間軸';
     delete document.body.dataset.stepReview;
+    finishStepReveal();
     if (next >= 0) {
       startCine(i, next);
     } else {
@@ -3011,7 +3178,7 @@
     ISLANDS[i].solved = true;
     solvedN += 1;
     dismissShield(i);
-    launchPart(i);
+    launchPart(i, true);
     const next = i + 1;
     if (next < 10) {
       ISLANDS[next].unlocked = true;
@@ -3157,7 +3324,7 @@
     return out;
   }
   function lbBuildingBox(W, H) {
-    if (seqPhase !== 'play') return null;
+    if (seqPhase !== 'play' && !stepReview) return null;
     let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity, any = false;
     const hw = SQW / 2 + 1.2;
     const hd = SQD / 2 + 1.2;
@@ -3201,6 +3368,14 @@
         if (cx + rad > 0 && cx - rad < W && cy + rad * 0.6 > 0 && cy - rad * 0.6 < H) { inView = true; break; }
       }
       if (!inView) { lab.visible = false; continue; }
+      // Step review: the focus is the main-island construction; drop distant quiz-island
+      // labels whose island is behind the main island (they would sit over the school).
+      if (stepReview) {
+        _lbV.set(isl.x, 0, isl.z).sub(camera.position);
+        const dLab = _lbV.dot(_lbF);
+        _lbV.set(0, 0, 0).sub(camera.position);
+        if (dLab > _lbV.dot(_lbF) + 2) { lab.visible = false; continue; }
+      }
       _lbV.copy(lab.position).sub(camera.position);
       const depth = _lbV.dot(_lbF);
       if (depth <= 0.5) { lab.visible = false; continue; }
@@ -3329,10 +3504,10 @@
       tryBossClick(ev);
       return;
     }
-    if (quizOpen || cineT > 0 || !blueprint.visible || active < 0) return;
-    const dx = boy.position.x - blueprint.position.x;
-    const dz = boy.position.z - blueprint.position.z;
-    if (dx * dx + dz * dz > NEAR2) return;
+    // A mouse click / touch tap directly on the question board opens it from any distance;
+    // the character no longer has to walk up to it first. Never during the step-review hold.
+    if (quizOpen || cineT > 0 || stepReview || seqPhase === 'play' || !blueprint.visible || active < 0) return;
+    if (!ISLANDS[active] || !ISLANDS[active].unlocked || ISLANDS[active].solved) return;
     pointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -(ev.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
@@ -3345,7 +3520,11 @@
     const sy = (-proj.y * 0.5 + 0.5) * window.innerHeight;
     const px = ev.clientX - sx;
     const py = ev.clientY - sy;
-    if (hits.length > 0 || px * px + py * py < 130 * 130) openQuiz();
+    const dx = boy.position.x - blueprint.position.x;
+    const dz = boy.position.z - blueprint.position.z;
+    const near = dx * dx + dz * dz <= NEAR2;
+    // From far away only a direct hit on the board counts; nearby, the old generous tap area stays.
+    if (hits.length > 0 || (near && px * px + py * py < 130 * 130)) openQuiz();
   }
   canvas.addEventListener('pointerup', (e) => {
     if (e.pointerId !== ptrId) return;
@@ -3353,6 +3532,49 @@
     if (!ptrMoved) onTap(e);
   }, { passive: true });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Zoom: mouse wheel (desktop) and two-finger pinch (touch). Scales camera distance only;
+  // it never advances the step-review hold or starts the next island.
+  let zoomK = 1;
+  const ZOOM_MIN = 0.45; // closest
+  const ZOOM_MAX = 1.7;  // farthest
+  function zoomBy(f) {
+    zoomK = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoomK * f));
+  }
+  window.addEventListener('wheel', (e) => {
+    if (e.target && e.target.closest && e.target.closest('#quiz, #victory, #done')) return;
+    e.preventDefault();
+    let d = e.deltaY;
+    if (e.deltaMode === 1) d *= 16;
+    else if (e.deltaMode === 2) d *= 400;
+    zoomBy(Math.exp(d * 0.0012));
+  }, { passive: false });
+  const touchPts = new Map();
+  let pinchD = 0;
+  function pinchDist() {
+    const p = [...touchPts.values()];
+    return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touchPts.size === 2) { pinchD = pinchDist(); ptrMoved = true; }
+  }, { passive: true });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'touch' || !touchPts.has(e.pointerId)) return;
+    touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touchPts.size === 2) {
+      const d = pinchDist();
+      if (pinchD > 0 && d > 0) zoomBy(pinchD / d);
+      pinchD = d;
+      ptrMoved = true;
+    }
+  }, { passive: true });
+  const touchEnd = (e) => {
+    if (touchPts.delete(e.pointerId)) { pinchD = 0; if (touchPts.size > 0) ptrMoved = true; }
+  };
+  canvas.addEventListener('pointerup', touchEnd, { passive: true });
+  canvas.addEventListener('pointercancel', touchEnd, { passive: true });
 
   function onResize() {
     const w = window.innerWidth;
@@ -3395,28 +3617,28 @@
     ctx.fillRect(0, 0, w, w);
     ctx.fillStyle = '#d2c09a';
     ctx.beginPath();
-    ctx.arc(cx, cy, 30 * scale + 2, 0, Math.PI * 2);
+    ctx.arc(cx, cy, MAIN_R * scale + 2, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#2f9a6a';
     ctx.beginPath();
-    ctx.arc(cx, cy, 30 * scale, 0, Math.PI * 2);
+    ctx.arc(cx, cy, MAIN_R * scale, 0, Math.PI * 2);
     ctx.fill();
     for (let i = 0; i < 10; i++) {
       const ix = cx + ISLANDS[i].x * scale;
       const iy = cy + ISLANDS[i].z * scale;
       ctx.fillStyle = '#c6b48a';
       ctx.beginPath();
-      ctx.arc(ix, iy, 10 * scale + 1.6, 0, Math.PI * 2);
+      ctx.arc(ix, iy, SMALL_R * scale + 1.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = ISLANDS[i].unlocked ? '#3cb371' : '#6d8f7c';
       ctx.beginPath();
-      ctx.arc(ix, iy, 10 * scale, 0, Math.PI * 2);
+      ctx.arc(ix, iy, SMALL_R * scale, 0, Math.PI * 2);
       ctx.fill();
       if (i === active) {
         ctx.strokeStyle = '#ffe033';
         ctx.lineWidth = Math.max(2, w * 0.014);
         ctx.beginPath();
-        ctx.arc(ix, iy, 10 * scale + 3.2, 0, Math.PI * 2);
+        ctx.arc(ix, iy, SMALL_R * scale + 3.2, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -3531,7 +3753,8 @@
         fading.splice(i, 1);
       } else {
         const k = s.userData.k;
-        s.scale.set(k, k, k);
+        const sk = SHIELD_R / 11.8;
+        s.scale.set(k * sk, k, k * sk);
       }
     }
     for (let i = 0; i < 10; i++) {
@@ -3542,10 +3765,13 @@
       if (b.userData.g > 1) b.userData.g = 1;
       if (b.userData.g < 0) b.userData.g = 0;
       b.scale.z = b.userData.g < 0.02 ? 0.02 : b.userData.g;
+      // Keep the growing bridge's outer end fixed at the quiz island.
+      b.position.set(Math.cos(ISLANDS[i].ang) * (BR_OUT - BR_LEN * b.scale.z * 0.5), 0.1, Math.sin(ISLANDS[i].ang) * (BR_OUT - BR_LEN * b.scale.z * 0.5));
       b.visible = b.userData.g > 0.02;
     }
     tickTweens(dt);
     tickSeqAnims(dt);
+    tickStepReveal(dt);
     tickSeq(dt);
     tickFw3(dt);
     if (buildingLit) {
@@ -3583,6 +3809,19 @@
       wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
     } else if (stepReview) {
       aimStepReviewCamera(stepReviewFrom + 1);
+      {
+        // Slow push-in: start ~22% farther, ease to a closer framing over the reveal.
+        reviewCamT += dt;
+        const pu = revealEase(Math.min(1, reviewCamT / REVEAL_DUR));
+        // Portrait: end at the isl14 framing (k = 1.0) so the whole school stays inside
+        // the narrow frame; the slow push still runs from 1.22 down to 1.0.
+        const portrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+        const kEnd = portrait ? 1.0 : 0.80;
+        const k = 1.22 + (kEnd - 1.22) * pu;
+        cineX = cineLX + (cineX - cineLX) * k;
+        cineY = cineLY + (cineY - cineLY) * k;
+        cineZ = cineLZ + (cineZ - cineLZ) * k;
+      }
       wantX = cineX; wantY = cineY; wantZ = cineZ;
       wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
     } else if (cineT > 0) {
@@ -3607,6 +3846,21 @@
     } else {
       computeFollow();
       if (pendingDone && tweens.length === 0) showDone();
+    }
+    if (zoomK !== 1) {
+      // Mouse-wheel / pinch zoom: move the camera along its line to the look-at point.
+      // Zoom-in stops before the camera passes the character (the look-at sits ahead of the player).
+      let zk = zoomK;
+      if (zk < 1 && !stepReview && cineT <= 0) {
+        const dx = wantX - wantLX, dy = wantY - wantLY, dz = wantZ - wantLZ;
+        const dist = Math.hypot(dx, dy, dz) || 1;
+        const ahead = Math.hypot(boy.position.x - wantLX, boy.position.z - wantLZ);
+        const floorD = Math.min(dist, ahead + 9);
+        zk = Math.max(zk, floorD / dist);
+      }
+      wantX = wantLX + (wantX - wantLX) * zk;
+      wantY = wantLY + (wantY - wantLY) * zk;
+      wantZ = wantLZ + (wantZ - wantLZ) * zk;
     }
     const ck = 1 - Math.exp(-4.8 * dt);
     camera.position.x += (wantX - camera.position.x) * ck;
