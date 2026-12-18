@@ -358,8 +358,8 @@
       #boss-kicker { margin: 0 0 1px; }
       #boss-progress { margin: 0 0 4px; font-size: 12px; }
       /* Portrait clash view: only the next unresolved hint shows; the rest scroll inside the short panel. */
-      #boss-hints li:not(.current) { display: none; }
-      #boss-hints li.current { display: list-item; }
+      #boss-hints li { display: list-item; }
+      #boss-hints li.current { box-shadow: inset 3px 0 0 #ffe566; }
       body.boss-mode #joy { display: none; }
       body.boss-mode #ok, body.boss-mode #warn {
         top: auto;
@@ -375,6 +375,42 @@
       }
       #boss-panel p, #boss-hints { font-size: 11px; line-height: 1.35; }
       #boss-hints li { padding: 3px 6px; }
+    }
+
+    /* isl21-review: portrait clash list shows all four numbered items at once, compact. */
+    @media (max-width: 840px) {
+      body.boss-mode #boss-panel {
+        max-height: none;
+        overflow: visible;
+        left: 8px;
+        right: 8px;
+        padding: 5px 8px;
+      }
+      body.boss-mode #boss-panel h2 { font-size: 12px; margin: 0; }
+      body.boss-mode #boss-kicker { display: none; }
+      body.boss-mode #boss-progress { margin: 0 0 3px; font-size: 11px; }
+      body.boss-mode #boss-hints { gap: 2px; }
+      body.boss-mode #boss-hints li {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+        padding: 2px 6px;
+        font-size: 11px;
+        line-height: 1.3;
+      }
+      body.boss-mode #boss-hints .sys { white-space: nowrap; }
+      body.boss-mode #boss-hints li > div:not(.sys) {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      body.boss-mode #boss-hints li.current > div:not(.sys) {
+        white-space: normal;
+      }
+      body.boss-mode #ok, body.boss-mode #warn {
+        bottom: calc(250px + env(safe-area-inset-bottom));
+      }
     }
     #flash {
       position: fixed;
@@ -511,6 +547,10 @@
         top: 104px;
         right: 10px;
       }
+      /* Portrait construction review: keep the MEP legend below the blinking 下一島 button. */
+      body[data-step-review] #mep-legend {
+        top: 240px;
+      }
     }
 
 
@@ -574,6 +614,26 @@
       touch-action: manipulation;
     }
     #step-next.show { display: block; }
+    /* isl21-review: the 下一島 / 繼續 button blinks during the construction review so students notice it. */
+    @keyframes stepNextBlink {
+      0%, 100% {
+        transform: translateX(-50%) scale(1);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(245, 197, 66, 0.28);
+        filter: brightness(1);
+      }
+      50% {
+        transform: translateX(-50%) scale(1.09);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 0 6px rgba(255, 236, 150, 0.95), 0 0 26px 8px rgba(255, 214, 80, 0.85);
+        filter: brightness(1.22);
+      }
+    }
+    #step-next.show { animation: stepNextBlink 0.9s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      #step-next.show {
+        animation: none;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 0 5px rgba(255, 236, 150, 0.95), 0 0 22px 6px rgba(255, 214, 80, 0.8);
+      }
+    }
     #step-next:active { filter: brightness(1.08); }
     @media (max-width: 840px) {
       #step-next { top: 172px; }
@@ -627,7 +687,7 @@
       }
     }
   </style>
-  <script>console.info('isl16');</script>
+  <script>console.info('isl17');</script>
 </head>
 <body>
   <div id="view"></div>
@@ -989,9 +1049,9 @@
      (/workspace/bim-island/boss-clash-copy.md). Ids unchanged. */
   const BOSS_COPY = {
     introTitle: '開始碰撞檢測',
-    introHint: '主島啱啱起好嘅機電管線入面，隱藏咗幾個碰撞點。跟提示找出互相撞位嘅錯誤管線，點擊排除碰撞，唔好點冇衝突嗰啲。',
+    introHint: '主島啱啱起好嘅機電管線入面，隱藏咗幾個碰撞點。跟清單 1→4 同編號紅箭嘴，由第 1 項開始逐個排除。可自由縮放、轉動同移動嚟睇清楚。',
     kicker: '碰撞檢測',
-    fightHint: '藍管係給排水、黃管係空調風管、紅管係電氣。跟提示點擊互相干擾嘅管線，唔好點冇衝突嘅管。',
+    fightHint: '藍管係給排水、黃管係空調風管、洋紅係電氣。跟清單 1→4 次序，點擊對應編號箭嘴或互相干擾嘅管線。可自由縮放、轉動同移動畫面。',
     wrong: '呢條管冇碰撞。跟提示搵互相干擾嘅系統，例如交叉、穿越或壓住對方嘅管線，先好亂點。',
     progress: (done, total) => '已排除碰撞 ' + done + '/' + total,
     hud: (done, total) => '碰撞檢測 · 已排除 ' + done + '/' + total,
@@ -1008,13 +1068,13 @@
       {
         id: 'ew',
         name: '電氣 × 給排水',
-        hint: '紅管（電氣）穿過藍管（給排水）。電線管應避開水管，以免漏水影響供電，或者檢修時互相干擾。',
+        hint: '洋紅管（電氣）穿過藍管（給排水）。電線管應避開水管，以免漏水影響供電，或者檢修時互相干擾。',
         ok: '啱！已排除電氣同給排水衝突。電氣管已改線，不再穿越水管，降低漏水影響供電嘅風險。',
       },
       {
         id: 'he',
         name: '風管 × 電氣',
-        hint: '黃管（空調風管）壓住紅管（電氣橋架），淨高同維修空間都不足，工人之後好難檢查或更換電線。',
+        hint: '黃管（空調風管）壓住洋紅管（電氣橋架），淨高同維修空間都不足，工人之後好難檢查或更換電線。',
         ok: '啱！已排除風管壓住電氣橋架。橋架路徑已讓開，淨高同檢修空間都足夠，方便之後維修。',
       },
       {
@@ -2702,16 +2762,37 @@
       obj.material.opacity = open ? base * 0.16 : base;
     });
   }
+  // Free look during the clash task: orbit / pan / zoom around the MEP view.
+  const bossOrbit = { yaw: 0.35, pitch: 0.42, dist: 1, panX: 0, panY: 0, panZ: 0 };
+  function resetBossOrbit() {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const far = aspect < 0.9;
+    bossOrbit.yaw = far ? 0.42 : 0.35;
+    bossOrbit.pitch = far ? 0.48 : 0.42;
+    bossOrbit.dist = 1;
+    bossOrbit.panX = 0;
+    bossOrbit.panY = 0;
+    bossOrbit.panZ = 0;
+    zoomK = 1;
+  }
   function aimClashCamera(snap) {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const far = aspect < 0.9;
-    // Closer interior framing so the four clash points are readable.
-    cineX = far ? 12.6 : 10.2;
-    cineY = far ? 9.2 : 7.6;
-    cineZ = far ? 14.8 : 12.4;
-    cineLX = 0.2;
-    cineLY = far ? 5.0 : 5.2;
-    cineLZ = 0.2;
+    // Base framing for the four clash points; free orbit builds on this look-at.
+    const baseLX = 0.2 + bossOrbit.panX;
+    const baseLY = (far ? 5.0 : 5.2) + bossOrbit.panY;
+    const baseLZ = 0.2 + bossOrbit.panZ;
+    const baseDist = (far ? 21.5 : 17.6) * bossOrbit.dist;
+    const cp = Math.cos(bossOrbit.pitch);
+    const sp = Math.sin(bossOrbit.pitch);
+    const cy = Math.cos(bossOrbit.yaw);
+    const sy = Math.sin(bossOrbit.yaw);
+    cineLX = baseLX;
+    cineLY = baseLY;
+    cineLZ = baseLZ;
+    cineX = baseLX + sy * cp * baseDist;
+    cineY = baseLY + sp * baseDist;
+    cineZ = baseLZ + cy * cp * baseDist;
     if (snap) {
       wantX = cineX; wantY = cineY; wantZ = cineZ;
       wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
@@ -2889,7 +2970,7 @@
   // Brief reveal: show the new construction step assembling, then leave quickly
   // for the next-island approach view (user asked to speed this up).
   const REVEAL_DUR = 1.15;
-  const REVIEW_HOLD = 0.18;
+  const REVIEW_HOLD = 6.5;
   let stepReveal = null;
   let reviewGhost = false;
   function revealEase(u) { return u * u * (3 - 2 * u); }
@@ -3373,6 +3454,23 @@
     state = s;
     document.body.dataset.isl = s;
   }
+  function clashIndexById(id) {
+    for (let i = 0; i < BOSS_COPY.clashes.length; i++) {
+      if (BOSS_COPY.clashes[i].id === id) return i;
+    }
+    return -1;
+  }
+  function clashRecById(id) {
+    return bossClashes.find((c) => c.id === id) || null;
+  }
+  function currentClashId() {
+    for (let i = 0; i < BOSS_COPY.clashes.length; i++) {
+      const c = BOSS_COPY.clashes[i];
+      const rec = clashRecById(c.id);
+      if (rec && !rec.resolved) return c.id;
+    }
+    return null;
+  }
   function refreshBossPanel() {
     const total = bossClashes.length;
     bossTitle.textContent = bossPhase === 'won' ? BOSS_COPY.defeatedTitle : BOSS_COPY.introTitle;
@@ -3381,7 +3479,7 @@
     let currentPicked = false;
     for (let i = 0; i < BOSS_COPY.clashes.length; i++) {
       const c = BOSS_COPY.clashes[i];
-      const rec = bossClashes[i];
+      const rec = clashRecById(c.id);
       const li = document.createElement('li');
       if (rec && rec.resolved) li.className = 'done';
       if (!currentPicked && !(rec && rec.resolved)) { li.className = 'current'; currentPicked = true; }
@@ -3591,6 +3689,7 @@
     setClashGlass(true);
     ghostSlabs(true);
     aimIsland = -1;
+    resetBossOrbit();
     aimClashCamera(true);
     cineT = 0.85;
     if (camera.fov !== 62) {
@@ -3659,9 +3758,18 @@
     rec.markHit.visible = false;
   }
   function resolveClash(id) {
-    const rec = bossClashes.find((c) => c.id === id);
+    const rec = clashRecById(id);
     if (!rec || rec.resolved) return false;
     if (clashDemo) return false;
+    const cur = currentClashId();
+    if (id !== cur) {
+      const want = clashIndexById(cur);
+      const copy = want >= 0 ? BOSS_COPY.clashes[want] : null;
+      showBossToast(false, copy
+        ? ('請跟清單次序，先處理第 ' + (want + 1) + ' 項：' + copy.name)
+        : '請跟清單次序逐項排除碰撞');
+      return false;
+    }
     rec.resolved = true;
     bossResolved += 1;
     rec.marker.getWorldPosition(_demoPos);
@@ -3696,6 +3804,7 @@
     }
     if (d.t >= DEMO_END) {
       clashDemo = null;
+      // Keep free look available after the resolve animation.
       if (bossResolved >= bossClashes.length) defeatBoss();
     }
   }
@@ -3787,33 +3896,70 @@
     const t = Math.max(1, Math.min(10, step || 1)) / 10;
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const portrait = aspect < 0.85;
+    // Pull farther from the question islands; keep the main-island construction readable.
     if (portrait && (step || 1) >= 4) {
-      // From the superstructure up, pull back so the whole school fits the narrow
-      // portrait frame, sitting below the 下一島 / 繼續 button.
-      cineX = 24;
-      cineY = 18;
-      cineZ = 28;
+      cineX = 28.5;
+      cineY = 21.5;
+      cineZ = 33.5;
       cineLX = 0;
-      cineLY = 5;
+      cineLY = 5.2;
       cineLZ = 0;
     } else if (portrait) {
-      // Steps 1-3 are low platforms; keep the closer framing that already shows them whole.
-      cineX = 10.6;
-      cineY = 7.4 + t * 5.8;
-      cineZ = 12.4;
+      // Early steps 1-3: pull back to match the later-step portrait framing so the
+      // middle island, its low construction and the surrounding islands are all seen.
+      cineX = 28.5;
+      cineY = 21.5;
+      cineZ = 33.5;
       cineLX = 0;
-      cineLY = 0.9 + t * 5.2;
+      cineLY = 3.0;
       cineLZ = 0;
     } else {
-      cineX = 17.8;
-      cineY = 10.5 + t * 8.2;
-      cineZ = 20.5;
+      cineX = 22.5;
+      cineY = 13.2 + t * 9.0;
+      cineZ = 26.0;
       cineLX = 0;
-      cineLY = 1.8 + t * 6.2;
+      cineLY = 2.0 + t * 6.2;
       cineLZ = 0;
     }
   }
+  // Free look during the construction-review hold: orbit, pan and zoom offsets on top of the review framing.
+  const reviewView = { yaw: 0, pitch: 0, dist: 1, panX: 0, panY: 0, panZ: 0, userMoved: false };
+  function resetReviewView() {
+    reviewView.yaw = 0; reviewView.pitch = 0; reviewView.dist = 1;
+    reviewView.panX = 0; reviewView.panY = 0; reviewView.panZ = 0;
+    reviewView.userMoved = false;
+  }
+  function reviewHoldReady() {
+    return stepReview && reviewCamT >= REVEAL_DUR;
+  }
+  function markReviewMoved() { reviewView.userMoved = true; }
+  function reviewPan(dx, dy) {
+    const scale = 0.03 * reviewView.dist;
+    const cy = Math.cos(reviewView.yaw);
+    const sy = Math.sin(reviewView.yaw);
+    reviewView.panX += (-dx * cy) * scale;
+    reviewView.panZ += (dx * sy) * scale;
+    reviewView.panY += dy * scale * 0.6;
+    reviewView.panY = Math.max(-6, Math.min(10, reviewView.panY));
+    markReviewMoved();
+  }
+  function applyReviewView() {
+    const bx = cineX - cineLX, by = cineY - cineLY, bz = cineZ - cineLZ;
+    const baseDist = Math.hypot(bx, by, bz) || 1;
+    const baseYaw = Math.atan2(bx, bz);
+    const basePitch = Math.asin(Math.max(-1, Math.min(1, by / baseDist)));
+    const yaw = baseYaw + reviewView.yaw;
+    let pitch = basePitch + reviewView.pitch;
+    pitch = Math.max(0.08, Math.min(1.4, pitch));
+    const d = baseDist * reviewView.dist;
+    const lx = cineLX + reviewView.panX, ly = cineLY + reviewView.panY, lz = cineLZ + reviewView.panZ;
+    cineLX = lx; cineLY = ly; cineLZ = lz;
+    cineX = lx + Math.sin(yaw) * Math.cos(pitch) * d;
+    cineY = ly + Math.sin(pitch) * d;
+    cineZ = lz + Math.cos(yaw) * Math.cos(pitch) * d;
+  }
   function showStepReview(i, next) {
+    resetReviewView();
     stepReview = true;
     reviewCamT = 0;
     stepReviewFrom = i;
@@ -3888,9 +4034,10 @@
     }
   }
   function aimArrivalCamera(next) {
-    // Follow-style framing behind the character toward the BIM board.
+    // Follow-style framing behind the character toward the BIM board, pulled back
+    // so the next question island is not too close.
     const portrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
-    const dist = portrait ? 11.5 : 13.2;
+    const dist = portrait ? 16.5 : 19.5;
     const ahead = portrait ? 4.2 : 5.0;
     const shoulder = portrait ? 0.35 : 1.1;
     updateBasis();
@@ -4260,7 +4407,37 @@
     const dx = e.clientX - ptrX;
     const dy = e.clientY - ptrY;
     if (dx * dx + dy * dy > 36) ptrMoved = true;
-    if (ptrMoved && !movementLocked()) {
+    if (ptrMoved && reviewHoldReady() && !(e.pointerType === 'touch' && touchPts.size >= 2)) {
+      // Construction-review hold: drag to orbit/look; Shift / right button / Alt to pan.
+      const pan = e.shiftKey || e.buttons === 2 || e.altKey;
+      if (pan) {
+        reviewPan(dx, dy);
+      } else {
+        reviewView.yaw -= dx * 0.006;
+        reviewView.pitch += dy * 0.004;
+        reviewView.pitch = Math.max(-0.6, Math.min(0.9, reviewView.pitch));
+        markReviewMoved();
+      }
+    } else if (ptrMoved && bossPhase === 'fight' && !clashDemo && cineT <= 0) {
+      // Clash task free look: drag to orbit; Shift / right-button / alt to pan.
+      const pan = e.shiftKey || e.buttons === 2 || e.altKey;
+      if (pan) {
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        const far = aspect < 0.9;
+        const scale = (far ? 0.028 : 0.022) * bossOrbit.dist;
+        const cy = Math.cos(bossOrbit.yaw);
+        const sy = Math.sin(bossOrbit.yaw);
+        bossOrbit.panX += (-dx * cy - dy * sy * 0.35) * scale;
+        bossOrbit.panZ += (dx * sy - dy * cy * 0.35) * scale;
+        bossOrbit.panY += dy * scale * 0.55;
+        bossOrbit.panY = Math.max(-2.5, Math.min(6.5, bossOrbit.panY));
+      } else {
+        bossOrbit.yaw -= dx * 0.0055;
+        bossOrbit.pitch += dy * 0.0036;
+        if (bossOrbit.pitch < 0.12) bossOrbit.pitch = 0.12;
+        if (bossOrbit.pitch > 1.25) bossOrbit.pitch = 1.25;
+      }
+    } else if (ptrMoved && !movementLocked()) {
       arriveFocus = -1;
       yaw -= dx * 0.005;
       pitch += dy * 0.0032;
@@ -4310,6 +4487,16 @@
   const ZOOM_MIN = 0.45; // closest
   const ZOOM_MAX = 1.7;  // farthest
   function zoomBy(f) {
+    if (stepReview) {
+      if (!reviewHoldReady()) return;
+      reviewView.dist = Math.max(0.35, Math.min(2.6, reviewView.dist * f));
+      markReviewMoved();
+      return;
+    }
+    if (bossPhase === 'fight' || bossPhase === 'intro' || bossPhase === 'won') {
+      bossOrbit.dist = Math.max(0.45, Math.min(2.4, bossOrbit.dist * f));
+      return;
+    }
     zoomK = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoomK * f));
   }
   window.addEventListener('wheel', (e) => {
@@ -4331,18 +4518,55 @@
     touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touchPts.size === 2) { pinchD = pinchDist(); ptrMoved = true; }
   }, { passive: true });
+  let pinchMid = null;
+  // Two-finger gesture: pointermove arrives once per finger, so classify only after BOTH fingers
+  // have moved since the last decision. Otherwise a parallel two-finger pan looks like a pinch.
+  let pinchBase = null;
+  const movedSince = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'touch' || !touchPts.has(e.pointerId)) return;
     touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touchPts.size === 2) {
-      const d = pinchDist();
-      if (pinchD > 0 && d > 0) zoomBy(pinchD / d);
-      pinchD = d;
+      const ids = [...touchPts.keys()];
+      const pts = ids.map((id) => touchPts.get(id));
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const mid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
       ptrMoved = true;
+      if (!pinchBase || pinchBase.ids[0] !== ids[0] || pinchBase.ids[1] !== ids[1]) {
+        pinchBase = { ids, pts: pts.map((q) => ({ ...q })), d, mid };
+        pinchD = d;
+        pinchMid = mid;
+        return;
+      }
+      const m0 = movedSince(pts[0], pinchBase.pts[0]);
+      const m1 = movedSince(pts[1], pinchBase.pts[1]);
+      if (m0 < 1 || m1 < 1) return;
+      const dd = d - pinchBase.d;
+      const mdx = mid.x - pinchBase.mid.x;
+      const mdy = mid.y - pinchBase.mid.y;
+      const midMove = Math.hypot(mdx, mdy);
+      if (Math.abs(dd) > 2 && Math.abs(dd) >= midMove * 0.6) {
+        if (pinchBase.d > 0 && d > 0) zoomBy(pinchBase.d / d);
+      } else if (reviewHoldReady()) {
+        reviewPan(mdx, mdy);
+      } else if ((bossPhase === 'fight' || bossPhase === 'intro' || bossPhase === 'won') && !clashDemo) {
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        const far = aspect < 0.9;
+        const scale = (far ? 0.032 : 0.026) * bossOrbit.dist;
+        const cy = Math.cos(bossOrbit.yaw);
+        const sy = Math.sin(bossOrbit.yaw);
+        bossOrbit.panX += (-mdx * cy - mdy * sy * 0.35) * scale;
+        bossOrbit.panZ += (mdx * sy - mdy * cy * 0.35) * scale;
+        bossOrbit.panY += mdy * scale * 0.55;
+        bossOrbit.panY = Math.max(-2.5, Math.min(6.5, bossOrbit.panY));
+      }
+      pinchBase = { ids, pts: pts.map((q) => ({ ...q })), d, mid };
+      pinchD = d;
+      pinchMid = mid;
     }
   }, { passive: true });
   const touchEnd = (e) => {
-    if (touchPts.delete(e.pointerId)) { pinchD = 0; if (touchPts.size > 0) ptrMoved = true; }
+    if (touchPts.delete(e.pointerId)) { pinchD = 0; pinchMid = null; pinchBase = null; if (touchPts.size > 0) ptrMoved = true; }
   };
   canvas.addEventListener('pointerup', touchEnd, { passive: true });
   canvas.addEventListener('pointercancel', touchEnd, { passive: true });
@@ -4576,7 +4800,29 @@
       }
     }
 
-    if (seqPhase === 'play') {
+    if (stepReview) {
+      aimStepReviewCamera(stepReviewFrom + 1);
+      {
+        reviewCamT += dt;
+        const pu = revealEase(Math.min(1, reviewCamT / REVEAL_DUR));
+        const portrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+        const kStart = portrait ? 1.28 : 1.32;
+        const kEnd = portrait ? 1.12 : 1.08;
+        const k = kStart + (kEnd - kStart) * pu;
+        cineX = cineLX + (cineX - cineLX) * k;
+        cineY = cineLY + (cineY - cineLY) * k;
+        cineZ = cineLZ + (cineZ - cineLZ) * k;
+      }
+      applyReviewView();
+      wantX = cineX; wantY = cineY; wantZ = cineZ;
+      wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
+      if (reviewCamT >= REVEAL_DUR && !stepNextBtn.classList.contains('show')) {
+        stepNextBtn.classList.add('show');
+      }
+      // If the player looked around during the hold, wait for the 下一島 button instead of auto-advancing.
+      if (reviewCamT >= REVEAL_DUR + REVIEW_HOLD && !reviewView.userMoved) continueFromStepReview();
+
+    } else if (seqPhase === 'play') {
       wantX = cineX; wantY = cineY; wantZ = cineZ;
       wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
     } else if (bossPhase === 'intro' || bossPhase === 'fight' || bossPhase === 'won') {
@@ -4598,24 +4844,6 @@
       }
       wantX = cineX; wantY = cineY; wantZ = cineZ;
       wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
-    } else if (stepReview) {
-      aimStepReviewCamera(stepReviewFrom + 1);
-      {
-        // Slow push-in: start ~22% farther, ease to a closer framing over the reveal.
-        reviewCamT += dt;
-        const pu = revealEase(Math.min(1, reviewCamT / REVEAL_DUR));
-        // Portrait: end at the isl14 framing (k = 1.0) so the whole school stays inside
-        // the narrow frame; the slow push still runs from 1.22 down to 1.0.
-        const portrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
-        const kEnd = portrait ? 1.0 : 0.80;
-        const k = 1.22 + (kEnd - 1.22) * pu;
-        cineX = cineLX + (cineX - cineLX) * k;
-        cineY = cineLY + (cineY - cineLY) * k;
-        cineZ = cineLZ + (cineZ - cineLZ) * k;
-      }
-      wantX = cineX; wantY = cineY; wantZ = cineZ;
-      wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
-      if (reviewCamT >= REVEAL_DUR + REVIEW_HOLD) continueFromStepReview();
     } else if (cineT > 0) {
       cineT -= dt;
       if (cineT < 0) cineT = 0;
@@ -4682,7 +4910,8 @@
     else if (seqPhase === 'play' && seqStep === 10) nextHint = '🏆 竣工！';
     else if (seqPhase === 'play') nextHint = '4D 施工時間軸  ' + seqStep + '/10 · ' + (SEQ_LABELS[seqStep - 1] || '');
     else if (doneShown && doneEl.classList.contains('open')) nextHint = '學校工程已按施工次序完成';
-    else if (stepReview) nextHint = stepReviewNext >= 0 ? '主島已完成這一步施工，看清楚後會自動前往下一島' : '主島已完成最後一步施工，看清楚後會自動繼續';
+    else if (stepReview && reviewView.userMoved) nextHint = stepReviewNext >= 0 ? '可自由縮放、轉動同移動；按「下一島」繼續' : '可自由縮放、轉動同移動；按「繼續」繼續';
+    else if (stepReview) nextHint = stepReviewNext >= 0 ? '主島已完成這一步施工，可自由縮放、轉動同移動；按「下一島」或稍候自動前往下一島' : '主島已完成最後一步施工，可自由縮放、轉動同移動；按「繼續」或稍候自動繼續';
     else if (cineT > 0) nextHint = pendingDone ? '最後一步施工完成' : '主島進行下一步施工，黃色箭嘴指向下一座島';
     else if (quizOpen) nextHint = '選擇一個答案';
     else if (nearBlueprint) nextHint = '點擊發光的 BIM 藍圖';
@@ -4694,8 +4923,8 @@
     else if (bossPhase === 'fight') st = 'boss';
     else if (bossPhase === 'intro') st = 'boss-intro';
     else if (bossPhase === 'won') st = 'boss-win';
-    else if (seqPhase === 'play') st = 'seq4d';
     else if (stepReview) st = 'step-review';
+    else if (seqPhase === 'play') st = 'seq4d';
     else if (cineT > 0) st = 'cine';
     else if (quizOpen) st = 'quiz';
     else if (nearBlueprint) st = 'near';
@@ -4844,9 +5073,9 @@
       },
     };
   }
+  exposeDebugApi();
   if (DEBUG_BOSS || DEBUG_WIN || DEBUG_SEQ) {
     assembleAllForDebug();
-    exposeDebugApi();
   }
   if (DEBUG_WIN) {
     finishSeqInstant();
