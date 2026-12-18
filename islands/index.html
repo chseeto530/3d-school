@@ -536,7 +536,7 @@
     @media (max-width: 840px) {
       #mep-legend {
         right: 10px;
-        top: 196px;
+        top: 340px;
         width: min(148px, 42vw);
         padding: 6px 8px 7px;
       }
@@ -687,7 +687,7 @@
       }
     }
   </style>
-  <script>console.info('isl17');</script>
+  <script>console.info('isl18');</script>
 </head>
 <body>
   <div id="view"></div>
@@ -698,7 +698,7 @@
     <div class="pill" id="hud-next">島 1 · 地盤準備及測量定位</div>
   </header>
   <div id="minimap-wrap" aria-hidden="true"><canvas id="minimap" width="256" height="256"></canvas></div>
-  <p id="hint">WASD 或左下搖桿移動，拖曳畫面轉向。走到解鎖島上的 BIM 藍圖。</p>
+  <p id="hint">WASD 或左下搖桿移動，拖曳畫面轉向。走到解鎖島上的工序。</p>
   <div id="joy" aria-hidden="true"><div id="joy-knob"></div></div>
   <div id="flash"></div>
   <div id="warn" role="alert">答錯了，請再試一次</div>
@@ -1673,7 +1673,7 @@
     g.font = '700 44px ' + labelFont;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('BIM 藍圖', 160, 100);
+    g.fillText('工序 1', 160, 100);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -2961,7 +2961,7 @@
       const y0 = m.position.y;
       m.position.y = y0 - 0.55;
       seqAnims.push({
-        mesh: m, mat, y0, targetOp, t: 0, dur: 0.48,
+        mesh: m, mat, y0, targetOp, t: 0, dur: 1.05,
         restoreSolid: !(mat && mat.userData.glass),
       });
     });
@@ -2969,8 +2969,8 @@
 
   // Brief reveal: show the new construction step assembling, then leave quickly
   // for the next-island approach view (user asked to speed this up).
-  const REVEAL_DUR = 1.15;
-  const REVIEW_HOLD = 6.5;
+  const REVEAL_DUR = 2.6;
+  const REVIEW_HOLD = 10;
   let stepReveal = null;
   let reviewGhost = false;
   function revealEase(u) { return u * u * (3 - 2 * u); }
@@ -3415,6 +3415,31 @@
   const pointer = new THREE.Vector2();
   const proj = new THREE.Vector3();
 
+  function setBoardStep(i) {
+    const tex = board.material.map;
+    const c = tex && tex.image;
+    if (!c) return;
+    const g = c.getContext('2d');
+    g.fillStyle = '#04252c';
+    g.fillRect(0, 0, 320, 200);
+    g.strokeStyle = '#8ff6ee';
+    g.lineWidth = 8;
+    g.strokeRect(12, 12, 296, 176);
+    g.strokeStyle = '#1d6f76';
+    g.lineWidth = 2;
+    for (let k = 1; k <= 4; k++) {
+      g.beginPath();
+      g.moveTo(28, 24 + k * 30);
+      g.lineTo(292, 24 + k * 30);
+      g.stroke();
+    }
+    g.fillStyle = '#f3fffd';
+    g.font = '700 52px ' + labelFont;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('工序 ' + (i + 1), 160, 100);
+    tex.needsUpdate = true;
+  }
   function placeBlueprint(i) {
     const isl = ISLANDS[i];
     const bpLen = Math.hypot(isl.x, isl.z);
@@ -3422,6 +3447,7 @@
     blueprint.position.set(isl.x / bpLen * bpR, 0, isl.z / bpLen * bpR);
     blueprint.rotation.set(0, Math.atan2(-isl.x, -isl.z), 0);
     blueprint.visible = true;
+    setBoardStep(i);
   }
   function showArrow(i) {
     arrow.position.x = ISLANDS[i].x;
@@ -4252,6 +4278,23 @@
     }
     return any ? { l: l - 4, t: t - 4, r: r + 4, b: b + 4 } : null;
   }
+  function lbBlueprintBox(W, H) {
+    if (!blueprint.visible) return null;
+    blueprint.updateMatrixWorld(true);
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity, any = false;
+    const hw = 1.7, hh = 1.2;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      _lbT.set(sx * hw, 1.9 + sy * hh, 0.05);
+      blueprint.localToWorld(_lbT);
+      _lbT.project(camera);
+      if (_lbT.z > 1) continue;
+      const x = (_lbT.x * 0.5 + 0.5) * W;
+      const yy = (-_lbT.y * 0.5 + 0.5) * H;
+      l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, yy); b = Math.max(b, yy);
+      any = true;
+    }
+    return any ? { l: l - 6, t: t - 6, r: r + 6, b: b + 6 } : null;
+  }
   function updateIslandLabels() {
     const W = window.innerWidth;
     const H = Math.max(1, window.innerHeight);
@@ -4270,6 +4313,7 @@
       const lab = ISLAND_SPRITES[i];
       const isl = ISLANDS[i];
       lab.position.set(isl.x, 7.2, isl.z);
+      lab.scale.set(12.4, 5.2, 1);
       // Clash detection: island name cards sat across the building and hid pipes/markers.
       if (bossLabelsOff) { lab.visible = false; continue; }
       let inView = false;
@@ -4298,15 +4342,28 @@
       if (depth <= 0.5) { lab.visible = false; continue; }
       lab.visible = true;
       const ppu = 0.5 * H / (depth * tan);
-      const halfW = lab.scale.x * (728 / 768) * 0.5 * ppu;
-      const halfH = lab.scale.y * (264 / 320) * 0.5 * ppu;
+      let halfW = lab.scale.x * (728 / 768) * 0.5 * ppu;
+      let halfH = lab.scale.y * (264 / 320) * 0.5 * ppu;
       // Keep floating names readable: if the camera is so close the sprite would
       // cover the view (e.g. after 下一島 while looking across the completed island), hide it.
-      if (halfW > W * 0.155 || halfH > H * 0.12) { lab.visible = false; continue; }
+      // Portrait is narrow, so the same island title is wider than 15.5% of the screen
+      // and was hidden, including after the questions when the player arrives on the island.
+      // Shrink that title to a readable card instead of hiding it.
+      if (H > W && stepReview && (halfW > W * 0.155 || halfH > H * 0.12)) { lab.visible = false; continue; }
+      if (H > W && (halfW > W * 0.155 || halfH > H * 0.12)) {
+        const fit = Math.min((W * 0.30) / halfW, (H * 0.085) / halfH, 1);
+        if (fit < 1) {
+          lab.scale.x *= fit;
+          lab.scale.y *= fit;
+          halfW *= fit;
+          halfH *= fit;
+        }
+      } else if (halfW > W * 0.155 || halfH > H * 0.12) { lab.visible = false; continue; }
       _lbT.copy(lab.position).project(camera);
       const ox = (_lbT.x * 0.5 + 0.5) * W;
       const oy = (-_lbT.y * 0.5 + 0.5) * H;
-      const blockers = (bld ? obs.concat([bld]) : obs).concat(placed);
+      const bpBox = (H > W && blueprint.visible) ? lbBlueprintBox(W, H) : null;
+      const blockers = (bld ? obs.concat([bld]) : obs).concat(bpBox ? [bpBox] : []).concat(placed);
       const fits = (x, y) => x - halfW >= M && x + halfW <= W - M && y - halfH >= M && y + halfH <= H - M;
       const clear = (x, y) => fits(x, y) && !blockers.some((o) => x + halfW > o.l + 0.01 && x - halfW < o.r - 0.01 && y + halfH > o.t + 0.01 && y - halfH < o.b - 0.01);
       let cx = ox;
@@ -4330,6 +4387,21 @@
         else {
           cx = Math.max(M + halfW, Math.min(W - M - halfW, ox));
           cy = Math.max(M + halfH, Math.min(H - M - halfH, oy));
+        }
+        // Portrait arrival: keep the island title above the island, like the desktop view.
+        if (H > W && !stepReview && cy > oy + 8) {
+          let lifted = null;
+          let liftedD = Infinity;
+          for (const x of xs) for (const y of ys) {
+            if (y > oy + 8) continue;
+            if (!fits(x, y)) continue;
+            const hitsBoard = bpBox && x + halfW > bpBox.l && x - halfW < bpBox.r && y + halfH > bpBox.t && y - halfH < bpBox.b;
+            if (hitsBoard) continue;
+            const d = Math.hypot(x - ox, y - oy);
+            if (d < liftedD) { liftedD = d; lifted = { x, y }; }
+          }
+          if (lifted) { cx = lifted.x; cy = lifted.y; }
+          else { cx = ox; cy = oy; }
         }
       }
       if (lab.visible) placed.push({ l: cx - halfW - 3, t: cy - halfH - 3, r: cx + halfW + 3, b: cy + halfH + 3 });
@@ -4914,8 +4986,8 @@
     else if (stepReview) nextHint = stepReviewNext >= 0 ? '主島已完成這一步施工，可自由縮放、轉動同移動；按「下一島」或稍候自動前往下一島' : '主島已完成最後一步施工，可自由縮放、轉動同移動；按「繼續」或稍候自動繼續';
     else if (cineT > 0) nextHint = pendingDone ? '最後一步施工完成' : '主島進行下一步施工，黃色箭嘴指向下一座島';
     else if (quizOpen) nextHint = '選擇一個答案';
-    else if (nearBlueprint) nextHint = '點擊發光的 BIM 藍圖';
-    else nextHint = 'WASD 或左下搖桿移動，拖曳畫面轉向。走到解鎖島上的 BIM 藍圖。';
+    else if (nearBlueprint) nextHint = '點擊發光的工序';
+    else nextHint = 'WASD 或左下搖桿移動，拖曳畫面轉向。走到解鎖島上的工序。';
     setHint(nextHint);
 
     let st = 'play';
