@@ -262,14 +262,22 @@
       transition: opacity 0.12s linear;
     }
     #ok.show { opacity: 1; }
+    body.boss-mode #ok, body.boss-mode #warn {
+      top: auto;
+      bottom: 50px;
+      font-size: 14px;
+      padding: 7px 14px;
+      max-width: min(620px, calc(100vw - 320px));
+    }
     #boss-panel {
       position: fixed;
-      left: 132px;
-      right: 12px;
-      bottom: calc(58px + env(safe-area-inset-bottom));
+      left: 12px;
+      right: auto;
+      top: 52px;
+      bottom: auto;
       z-index: 17;
-      width: min(420px, calc(100vw - 148px));
-      max-height: 44vh;
+      width: min(250px, 22vw);
+      max-height: 62vh;
       overflow: auto;
       padding: 10px 12px;
       border-radius: 14px;
@@ -341,11 +349,32 @@
         left: 10px;
         right: 10px;
         width: auto;
-        bottom: calc(140px + env(safe-area-inset-bottom));
-        max-height: 38vh;
+        top: auto;
+        bottom: calc(84px + env(safe-area-inset-bottom));
+        max-height: 19vh;
+        padding: 7px 10px;
       }
-      #boss-panel p, #boss-hints { font-size: 12px; line-height: 1.4; }
-      #boss-hints li { padding: 4px 7px; }
+      #boss-panel h2 { font-size: 13px; margin: 0 0 2px; }
+      #boss-kicker { margin: 0 0 1px; }
+      #boss-progress { margin: 0 0 4px; font-size: 12px; }
+      /* Portrait clash view: only the next unresolved hint shows; the rest scroll inside the short panel. */
+      #boss-hints li:not(.current) { display: none; }
+      #boss-hints li.current { display: list-item; }
+      body.boss-mode #joy { display: none; }
+      body.boss-mode #ok, body.boss-mode #warn {
+        top: auto;
+        bottom: calc(212px + env(safe-area-inset-bottom));
+        left: 10px;
+        right: 10px;
+        max-width: none;
+        font-size: 13px;
+        padding: 6px 10px;
+      }
+      body.boss-mode #ok {
+        background: rgba(8, 64, 48, 0.8);
+      }
+      #boss-panel p, #boss-hints { font-size: 11px; line-height: 1.35; }
+      #boss-hints li { padding: 3px 6px; }
     }
     #flash {
       position: fixed;
@@ -414,6 +443,76 @@
       cursor: pointer;
     }
     #victory-close:active { filter: brightness(1.08); }
+
+    #mep-legend {
+      position: fixed;
+      right: 12px;
+      top: 148px;
+      z-index: 16;
+      width: min(168px, 28vw);
+      padding: 8px 10px 9px;
+      border-radius: 12px;
+      background: rgba(10, 22, 40, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+      color: #f5f7fa;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.18s ease, visibility 0.18s ease;
+    }
+    #mep-legend.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    #mep-legend h3 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #9ff6ee;
+    }
+    #mep-legend ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #mep-legend li {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #f5f7fa;
+    }
+    #mep-legend .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex: 0 0 auto;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25) inset;
+    }
+    @media (max-width: 840px) {
+      #mep-legend {
+        right: 10px;
+        top: 196px;
+        width: min(148px, 42vw);
+        padding: 6px 8px 7px;
+      }
+      #mep-legend h3 { font-size: 11px; margin: 0 0 4px; }
+      #mep-legend li { font-size: 10px; gap: 5px; }
+      #mep-legend .swatch { width: 10px; height: 10px; }
+      body.boss-mode #mep-legend {
+        top: 104px;
+        right: 10px;
+      }
+    }
+
 
     #seq-panel {
       position: fixed;
@@ -528,7 +627,7 @@
       }
     }
   </style>
-  <script>console.info('isl15');</script>
+  <script>console.info('isl16');</script>
 </head>
 <body>
   <div id="view"></div>
@@ -563,6 +662,17 @@
     <p id="boss-progress"></p>
     <ul id="boss-hints"></ul>
   </aside>
+  <aside id="mep-legend" aria-hidden="true">
+    <h3>機電圖例</h3>
+    <ul>
+      <li><span class="swatch" style="background:#2F6BFF"></span>給排水</li>
+      <li><span class="swatch" style="background:#FFD400"></span>空調風管／風咀</li>
+      <li><span class="swatch" style="background:#FF3EB5"></span>電氣</li>
+      <li><span class="swatch" style="background:#8B5CF6"></span>照明</li>
+      <li><span class="swatch" style="background:#FF8A1F"></span>消防喉／灑水頭</li>
+    </ul>
+  </aside>
+
 
   <div id="victory" role="dialog" aria-modal="true" aria-labelledby="victory-title">
     <canvas id="victory-fx" aria-hidden="true"></canvas>
@@ -1036,12 +1146,13 @@
 
   const coarse0 = matchMedia('(pointer: coarse)').matches || window.innerWidth < 820;
   const renderer = new THREE.WebGLRenderer({
-    antialias: !coarse0,
+    antialias: true,
     alpha: false,
     powerPreference: 'high-performance',
     stencil: false,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse0 ? 1.25 : 1.5));
+  // Mobile was soft at 1.25x; raise toward device DPR with a performance ceiling.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setClearColor(BG, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1717,16 +1828,26 @@
   });
   hitMat.userData.glass = true;
   hitMat.userData.baseOpacity = 0;
+  const grilleBladeMat = new THREE.MeshLambertMaterial({ color: 0x8a6a00, emissive: 0x3a2c00, flatShading: true });
   const MEP_MAT = {
     water: new THREE.MeshLambertMaterial({ color: 0x2f6bff, emissive: 0x1a3aaa, flatShading: true }),
     hvac: new THREE.MeshLambertMaterial({ color: 0xffd400, emissive: 0x7a5a00, flatShading: true }),
-    elec: new THREE.MeshLambertMaterial({ color: 0xff2a2a, emissive: 0x7a0a0a, flatShading: true }),
+    hvacFlange: new THREE.MeshLambertMaterial({ color: 0xd4b000, emissive: 0x5a4500, flatShading: true }),
+    elec: new THREE.MeshLambertMaterial({ color: 0xff3eb5, emissive: 0x7a1050, flatShading: true }),
+    elecRail: new THREE.MeshLambertMaterial({ color: 0xc4247f, emissive: 0x5a0a3a, flatShading: true }),
+    waterJoint: new THREE.MeshLambertMaterial({ color: 0x2456d6, emissive: 0x122a80, flatShading: true }),
+    light: new THREE.MeshLambertMaterial({ color: 0x8b5cf6, emissive: 0x4c1d95, flatShading: true }),
+    lightFace: new THREE.MeshLambertMaterial({ color: 0xc4b5fd, emissive: 0x6d28d9, flatShading: true }),
+    fire: new THREE.MeshLambertMaterial({ color: 0xff8a1f, emissive: 0x7a3a08, flatShading: true }),
     steel: new THREE.MeshLambertMaterial({ color: 0x4a5560, emissive: 0x15181c, flatShading: true }),
   };
   const MEP_FIXED = {
     water: new THREE.MeshLambertMaterial({ color: 0x5aa0ff, emissive: 0x0a3d38, flatShading: true }),
     hvac: new THREE.MeshLambertMaterial({ color: 0xe8d86a, emissive: 0x0a3d38, flatShading: true }),
-    elec: new THREE.MeshLambertMaterial({ color: 0xef7a7a, emissive: 0x0a3d38, flatShading: true }),
+    hvacFlange: new THREE.MeshLambertMaterial({ color: 0xc8b040, emissive: 0x0a3d38, flatShading: true }),
+    elec: new THREE.MeshLambertMaterial({ color: 0xf59ad0, emissive: 0x0a3d38, flatShading: true }),
+    light: new THREE.MeshLambertMaterial({ color: 0xa78bfa, emissive: 0x0a3d38, flatShading: true }),
+    fire: new THREE.MeshLambertMaterial({ color: 0xffb067, emissive: 0x0a3d38, flatShading: true }),
   };
 
   const bossRoot = new THREE.Group();
@@ -1756,28 +1877,168 @@
 
   function addPipeSeg(parent, sys, r, ax, ay, az, bx, by, bz, pick) {
     const mat = MEP_MAT[sys];
-    const mesh = new THREE.Mesh(pipeUnit, mat);
-    setPipePose(mesh, ax, ay, az, bx, by, bz, r, 1, r);
-    parent.add(mesh);
-    const capA = new THREE.Mesh(sphUnit, mat);
-    capA.position.set(ax, ay, az);
-    capA.scale.setScalar(r);
-    const capB = new THREE.Mesh(sphUnit, mat);
-    capB.position.set(bx, by, bz);
-    capB.scale.setScalar(r);
-    parent.add(capA, capB);
-    const rec = { mesh, capA, capB, sys, pick };
+    const extras = [];
+    let mesh;
+    let capA;
+    let capB;
+    _dir.set(bx - ax, by - ay, bz - az);
+    const len = Math.max(_dir.length(), 0.01);
+    const dirN = _dir.clone().normalize();
+    if (sys === 'hvac') {
+      const ductW = Math.max(r * 2.55, 0.7);
+      const ductH = Math.max(r * 1.35, 0.36);
+      mesh = new THREE.Mesh(unitBox, mat);
+      setPipePose(mesh, ax, ay, az, bx, by, bz, ductW, 1, ductH);
+      parent.add(mesh);
+      const flangeMat = MEP_MAT.hvacFlange;
+      const makeFlange = (t) => {
+        const px = ax + (bx - ax) * t;
+        const py = ay + (by - ay) * t;
+        const pz = az + (bz - az) * t;
+        const fl = new THREE.Mesh(unitBox, flangeMat);
+        fl.position.set(px, py, pz);
+        fl.scale.set(ductW * 1.18, Math.min(0.1, len * 0.04), ductH * 1.18);
+        fl.quaternion.setFromUnitVectors(Y_UP, dirN);
+        parent.add(fl);
+        extras.push(fl);
+        return fl;
+      };
+      capA = makeFlange(0);
+      capB = makeFlange(1);
+      const midCount = Math.max(0, Math.floor(len / 2.4) - 1);
+      for (let i = 1; i <= midCount; i++) makeFlange(i / (midCount + 1));
+      // Square grille air outlet (風咀): neck from duct underside, darker frame, bright face, visible blades.
+      const horiz = Math.abs(dirN.y) < 0.5;
+      const gS = Math.max(ductW * 1.25, 1.0);
+      const neckH = 0.34;
+      const neckTop = by - ductH * 0.5 + 0.04;
+      const neck = new THREE.Mesh(unitBox, mat);
+      neck.position.set(bx, neckTop - neckH * 0.5, bz);
+      neck.scale.set(gS * 0.46, neckH, gS * 0.46);
+      parent.add(neck);
+      extras.push(neck);
+      const frameTop = neckTop - neckH;
+      const frameH = 0.3;
+      const frame = new THREE.Mesh(unitBox, flangeMat);
+      frame.position.set(bx, frameTop - frameH * 0.5, bz);
+      frame.scale.set(gS, frameH, gS);
+      parent.add(frame);
+      extras.push(frame);
+      const face = new THREE.Mesh(unitBox, mat);
+      face.position.set(bx, frameTop - frameH * 0.5 - 0.01, bz);
+      face.scale.set(gS * 0.84, frameH * 0.9, gS * 0.84);
+      parent.add(face);
+      extras.push(face);
+      // Blades protrude slightly past the frame sides so the grille stripes read from the side camera.
+      for (let gi = -1; gi <= 1; gi++) {
+        const blade = new THREE.Mesh(unitBox, grilleBladeMat);
+        blade.position.set(bx, frameTop - frameH * 0.5, bz + gi * gS * 0.22);
+        blade.scale.set(gS * 1.1, 0.12, 0.1);
+        parent.add(blade);
+        extras.push(blade);
+      }
+      // Second outlet partway along long horizontal ducts, on a side branch.
+      if (horiz && len > 5) {
+        const t2 = 0.3;
+        const mx = ax + (bx - ax) * t2;
+        const my = ay + (by - ay) * t2;
+        const mz = az + (bz - az) * t2;
+        // perpendicular horizontal direction
+        let px = -dirN.z, pz = dirN.x;
+        const pl = Math.hypot(px, pz) || 1;
+        px /= pl; pz /= pl;
+        const off = ductW * 0.5 + 0.42;
+        const ox = mx + px * off, oz = mz + pz * off;
+        const branch = new THREE.Mesh(unitBox, mat);
+        branch.position.set(mx + px * off * 0.5, my, mz + pz * off * 0.5);
+        branch.scale.set(Math.abs(px) > 0.5 ? off + 0.1 : ductW * 0.5, ductH * 0.7, Math.abs(pz) > 0.5 ? off + 0.1 : ductW * 0.5);
+        parent.add(branch);
+        extras.push(branch);
+        const n2 = new THREE.Mesh(unitBox, mat);
+        n2.position.set(ox, my - ductH * 0.35 - neckH * 0.5 + 0.04, oz);
+        n2.scale.set(gS * 0.46, neckH, gS * 0.46);
+        parent.add(n2);
+        extras.push(n2);
+        const f2Top = my - ductH * 0.35 + 0.04 - neckH;
+        const f2 = new THREE.Mesh(unitBox, flangeMat);
+        f2.position.set(ox, f2Top - frameH * 0.5, oz);
+        f2.scale.set(gS, frameH, gS);
+        parent.add(f2);
+        extras.push(f2);
+        const fc2 = new THREE.Mesh(unitBox, mat);
+        fc2.position.set(ox, f2Top - frameH * 0.5 - 0.01, oz);
+        fc2.scale.set(gS * 0.84, frameH * 0.9, gS * 0.84);
+        parent.add(fc2);
+        extras.push(fc2);
+        for (let gi = -1; gi <= 1; gi++) {
+          const bl2 = new THREE.Mesh(unitBox, grilleBladeMat);
+          bl2.position.set(ox + gi * gS * 0.22, f2Top - frameH * 0.5, oz);
+          bl2.scale.set(0.1, 0.12, gS * 1.1);
+          parent.add(bl2);
+          extras.push(bl2);
+        }
+      }
+    } else if (sys === 'elec') {
+      // Electrical cable tray: flat rectangular tray with raised side rails and ladder rungs.
+      const trayW = Math.max(r * 3.0, 0.5);
+      const trayH = Math.max(r * 0.55, 0.1);
+      mesh = new THREE.Mesh(unitBox, mat);
+      setPipePose(mesh, ax, ay, az, bx, by, bz, trayW, 1, trayH);
+      parent.add(mesh);
+      const q = mesh.quaternion.clone();
+      const railMat = MEP_MAT.elecRail;
+      const mkLocal = (lx, ly, lz, sx, sy, sz, m) => {
+        const o = new THREE.Mesh(unitBox, m);
+        o.position.set(lx, ly, lz).applyQuaternion(q).add(mesh.position);
+        o.quaternion.copy(q);
+        o.scale.set(sx, sy, sz);
+        parent.add(o);
+        extras.push(o);
+        return o;
+      };
+      const railH = trayH + 0.2;
+      mkLocal(-(trayW * 0.5 - 0.035), 0, 0.06, 0.07, len, railH, railMat);
+      mkLocal(trayW * 0.5 - 0.035, 0, 0.06, 0.07, len, railH, railMat);
+      const rungN = Math.max(1, Math.floor(len / 0.55));
+      for (let ri = 1; ri < rungN; ri++) {
+        const ly = -len * 0.5 + (len * ri) / rungN;
+        mkLocal(0, ly, trayH * 0.5 + 0.015, trayW * 0.9, 0.06, 0.03, railMat);
+      }
+      capA = mkLocal(0, -len * 0.5, 0.04, trayW * 1.04, 0.06, railH, railMat);
+      capB = mkLocal(0, len * 0.5, 0.04, trayW * 1.04, 0.06, railH, railMat);
+    } else {
+      mesh = new THREE.Mesh(pipeUnit, mat);
+      setPipePose(mesh, ax, ay, az, bx, by, bz, r, 1, r);
+      parent.add(mesh);
+      const q = mesh.quaternion.clone();
+      // Neat coupling collars at both ends instead of bulky ball ends.
+      const mkCollar = (sign) => {
+        const c = new THREE.Mesh(pipeUnit, MEP_MAT.waterJoint);
+        c.position.set(0, sign * (len * 0.5 - 0.07), 0).applyQuaternion(q).add(mesh.position);
+        c.quaternion.copy(q);
+        c.scale.set(r * 1.22, 0.14, r * 1.22);
+        parent.add(c);
+        extras.push(c);
+        return c;
+      };
+      capA = mkCollar(-1);
+      capB = mkCollar(1);
+    }
+    const rec = { mesh, capA, capB, sys, pick, extras };
     bossPipeMeshes.push(rec);
     if (pick) {
       mesh.userData.bossPick = pick;
       capA.userData.bossPick = pick;
       capB.userData.bossPick = pick;
-      const hr = Math.max(r * 2.8, 1.28);
-      const hit = new THREE.Mesh(pipeUnit, hitMat);
-      setPipePose(hit, ax, ay, az, bx, by, bz, hr, 1.08, hr);
+      for (let ei = 0; ei < extras.length; ei++) extras[ei].userData.bossPick = pick;
+      const hr = sys === 'hvac' ? Math.max(r * 3.2, 1.35) : Math.max(r * 2.8, 1.28);
+      const hz = sys === 'hvac' ? Math.max(r * 2.0, 0.9) : hr;
+      const hit = new THREE.Mesh(sys === 'hvac' ? unitBox : pipeUnit, hitMat);
+      setPipePose(hit, ax, ay, az, bx, by, bz, hr, 1.08, hz);
       hit.userData.bossPick = pick;
       parent.add(hit);
       bossPickables.push(hit, mesh, capA, capB);
+      for (let ei = 0; ei < extras.length; ei++) bossPickables.push(extras[ei]);
       rec.hit = hit;
     }
     return mesh;
@@ -1823,29 +2084,124 @@
   coil.rotation.set(0.7, 0.4, 0.2);
   bossRoot.add(coil);
 
+  // Per-clash tip offsets so each arrow tip lands on the visible crossing.
+  // Arrow 1 previously had a tip offset that moved it off the real crossing; every tip now sits on its clash point.
+  const ARROW_OFFSET = {};
   function makeClash(id, sysA, rA, a0, a1, sysB, rB, b0, b1, mx, my, mz) {
     const pickA = { kind: 'clash', id, side: 'a' };
     const pickB = { kind: 'clash', id, side: 'b' };
     addPipeSeg(bossRoot, sysA, rA, a0[0], a0[1], a0[2], a1[0], a1[1], a1[2], pickA);
     addPipeSeg(bossRoot, sysB, rB, b0[0], b0[1], b0[2], b1[0], b1[1], b1[2], pickB);
+    // Small cyan dot exactly at the intersection; the larger hit area stays invisible.
     const markMat = new THREE.MeshBasicMaterial({
-      color: 0xff3344, transparent: true, opacity: 0.86, depthWrite: false, fog: false,
+      color: 0x00e5ff, transparent: true, opacity: 1, depthWrite: false, fog: false,
     });
-    const marker = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 10), markMat);
+    markMat.userData.glass = true;
+    markMat.userData.baseOpacity = 0;
+    const marker = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), markMat);
     marker.position.set(mx, my, mz);
-    marker.renderOrder = 5;
+    marker.renderOrder = 8;
+    marker.visible = false;
+    marker.userData.keepHidden = true;
+    markMat.depthTest = false;
     marker.userData.bossPick = { kind: 'clash', id, side: 'mark' };
+    const outlineMat = new THREE.MeshBasicMaterial({
+      color: 0x00e5ff, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.BackSide,
+    });
+    outlineMat.userData.glass = true;
+    outlineMat.userData.baseOpacity = 0;
+    const outline = new THREE.Mesh(new THREE.SphereGeometry(1.62, 16, 12), outlineMat);
+    outline.position.set(mx, my, mz);
+    outline.renderOrder = 4;
+    outline.visible = false;
+    outline.userData.keepHidden = true;
+    outline.userData.bossPick = marker.userData.bossPick;
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0x00e5ff, transparent: true, opacity: 0.95, depthWrite: false, fog: false,
+    });
+    // Thin pointer above the ring, not passing through the intersection.
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 8), beamMat);
+    beam.position.set(mx, my + 0.5, mz);
+    beam.renderOrder = 8;
+    beam.visible = false;
+    beam.userData.keepHidden = true;
+    beamMat.depthTest = false;
+    beam.userData.bossPick = marker.userData.bossPick;
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x00e5ff, transparent: true, opacity: 0, depthWrite: false, fog: false,
+    });
+    ringMat.userData.glass = true;
+    ringMat.userData.baseOpacity = 0;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.09, 8, 36), ringMat);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.07, 8, 36), ringMat);
+    ring2.position.set(mx, my, mz);
+    ring2.rotation.y = Math.PI / 2;
+    ring2.renderOrder = 6;
+    ring2.visible = false;
+    ring2.userData.keepHidden = true;
+    ring2.userData.bossPick = marker.userData.bossPick;
+    bossRoot.add(ring2);
+    bossPickables.push(ring2);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(mx, my - 0.05, mz);
+    ring.renderOrder = 5;
+    ring.visible = false;
+    ring.userData.keepHidden = true;
+    ring.userData.bossPick = marker.userData.bossPick;
     const markHit = new THREE.Mesh(sphUnit, hitMat);
     markHit.position.set(mx, my, mz);
-    markHit.scale.setScalar(1.7);
+    markHit.scale.setScalar(2.4);
     markHit.userData.bossPick = marker.userData.bossPick;
-    bossRoot.add(marker, markHit);
-    bossPickables.push(marker, markHit);
+    bossRoot.add(marker, outline, beam, ring, markHit);
+    bossPickables.push(marker, outline, beam, ring, markHit);
+    // Small red arrow: tip at the clash point, pointing down at the intersection, with the list number above it.
+    const arrow = new THREE.Group();
+    const arrowMat = new THREE.MeshBasicMaterial({ color: 0xff1a1a, depthTest: false, fog: false });
+    const arrowEdgeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, fog: false });
+    const tipGap = 0.04;
+    const headH = 0.26, headR = 0.12, shaftH = 0.34, shaftR = 0.045;
+    const mkArrowPart = (geo, m, y, grow) => {
+      const o = new THREE.Mesh(geo, m);
+      o.position.y = y;
+      o.renderOrder = 9;
+      o.userData.bossPick = marker.userData.bossPick;
+      arrow.add(o);
+      return o;
+    };
+    // white outline behind, slightly larger
+    const headEdge = mkArrowPart(new THREE.ConeGeometry(headR + 0.035, headH + 0.05, 14), arrowEdgeMat, tipGap + (headH + 0.05) * 0.5 - 0.025);
+    headEdge.rotation.x = Math.PI; headEdge.renderOrder = 8;
+    const shaftEdge = mkArrowPart(new THREE.CylinderGeometry(shaftR + 0.03, shaftR + 0.03, shaftH + 0.02, 8), arrowEdgeMat, tipGap + headH + shaftH * 0.5);
+    const head = mkArrowPart(new THREE.ConeGeometry(headR, headH, 14), arrowMat, tipGap + headH * 0.5);
+    head.rotation.x = Math.PI;
+    shaftEdge.renderOrder = 8;
+    const shaft = mkArrowPart(new THREE.CylinderGeometry(shaftR, shaftR, shaftH, 8), arrowMat, tipGap + headH + shaftH * 0.5);
+    const numCanvas = document.createElement('canvas');
+    numCanvas.width = 64; numCanvas.height = 64;
+    const nctx = numCanvas.getContext('2d');
+    nctx.fillStyle = '#d91414';
+    nctx.beginPath(); nctx.arc(32, 32, 29, 0, Math.PI * 2); nctx.fill();
+    nctx.lineWidth = 5; nctx.strokeStyle = '#ffffff'; nctx.stroke();
+    nctx.fillStyle = '#ffffff';
+    nctx.font = 'bold 40px sans-serif';
+    nctx.textAlign = 'center'; nctx.textBaseline = 'middle';
+    nctx.fillText(String(bossClashes.length + 1), 32, 34);
+    const numTex = new THREE.CanvasTexture(numCanvas);
+    numTex.colorSpace = THREE.SRGBColorSpace;
+    const numMat = new THREE.SpriteMaterial({ map: numTex, depthTest: false, fog: false });
+    const numSprite = new THREE.Sprite(numMat);
+    numSprite.scale.set(0.36, 0.36, 1);
+    numSprite.position.y = tipGap + headH + shaftH + 0.2;
+    numSprite.renderOrder = 10;
+    arrow.add(numSprite);
+    arrow.position.set(mx + (ARROW_OFFSET[id] ? ARROW_OFFSET[id][0] : 0), my + (ARROW_OFFSET[id] ? ARROW_OFFSET[id][1] : 0), mz + (ARROW_OFFSET[id] ? ARROW_OFFSET[id][2] : 0));
+    bossRoot.add(arrow);
     const rec = {
-      id, sysA, sysB, marker, markHit, resolved: false,
+      id, sysA, sysB, marker, outline, beam, ring, markHit, arrow, resolved: false,
       splitA: sysA === 'hvac' || sysA === 'water' ? 0.7 : 0.55,
       splitB: -(sysB === 'hvac' ? 0.65 : 0.5),
     };
+    rec.ring2 = ring2;
     bossClashes.push(rec);
   }
 
@@ -1888,6 +2244,69 @@
   addClean('hvac', 0.26, -3.8, 8.15, 2.5, 2.2, 8.15, 2.5);
   addClean('water', 0.16, -4.4, 2.0, -3.2, -0.4, 2.0, -3.2);
 
+  // Every occupied floor gets water, rectangular duct with grilles, electrical tray and fire pipe.
+  // Ceiling service zones per storey (below the slab above): ~2.1, 4.2, 6.25, 8.3, 10.3
+  // Ground floor
+  addClean('hvac', 0.26, [-4.6][0], 2.12, -1.0, 4.6, 2.12, -1.0);
+  addClean('elec', 0.13, -4.4, 2.05, 1.2, 3.6, 2.05, 1.2);
+  // Floor 2
+  addClean('elec', 0.13, -4.4, 4.15, 2.4, 4.2, 4.15, 2.4);
+  addClean('water', 0.15, -4.2, 4.1, -3.0, 1.2, 4.1, -3.0);
+  // Floor 3
+  addClean('hvac', 0.26, -4.6, 6.2, -0.6, 2.6, 6.2, -0.6);
+  // Floor 4
+  addClean('water', 0.15, -4.4, 8.3, 2.6, 4.4, 8.3, 2.6);
+  addClean('elec', 0.13, -4.4, 8.25, -2.6, 1.4, 8.25, -2.6);
+  // Floor 5 (top)
+  addClean('water', 0.15, -4.4, 10.25, -2.4, 4.4, 10.25, -2.4);
+  addClean('hvac', 0.26, -4.6, 10.3, 0.6, 4.6, 10.3, 0.6);
+  addClean('elec', 0.13, -3.6, 10.2, 2.6, 4.2, 10.2, 2.6);
+
+  const fireExtras = [];
+  function addFirePipe(ax, ay, az, bx, by, bz, r) {
+    const mesh = new THREE.Mesh(pipeUnit, MEP_MAT.fire);
+    setPipePose(mesh, ax, ay, az, bx, by, bz, r, 1, r);
+    bossRoot.add(mesh);
+    fireExtras.push(mesh);
+    return mesh;
+  }
+  const fireHeadMat = new THREE.MeshLambertMaterial({ color: 0xffa23d, emissive: 0x9a4a08, flatShading: true });
+  const fireDiscMat = new THREE.MeshLambertMaterial({ color: 0xffc070, emissive: 0xa8540a, flatShading: true });
+  function addSprinkler(x, y, z) {
+    // Pendant sprinkler: slim drop from the pipe underside, small head, small deflector.
+    const drop = new THREE.Mesh(pipeUnit, MEP_MAT.fire);
+    drop.position.set(x, y - 0.26, z);
+    drop.scale.set(0.055, 0.46, 0.055);
+    const head = new THREE.Mesh(pipeUnit, fireHeadMat);
+    head.position.set(x, y - 0.52, z);
+    head.scale.set(0.1, 0.12, 0.1);
+    const disc = new THREE.Mesh(pipeUnit, fireDiscMat);
+    disc.position.set(x, y - 0.6, z);
+    disc.scale.set(0.22, 0.03, 0.22);
+    bossRoot.add(drop, head, disc);
+    fireExtras.push(drop, head, disc);
+  }
+  addFirePipe(-4.5, 4.2, -0.2, 4.5, 4.2, -0.2, 0.09);
+  addFirePipe(-4.5, 6.25, 1.1, 4.5, 6.25, 1.1, 0.09);
+  addFirePipe(-4.2, 2.15, -1.8, 4.2, 2.15, -1.8, 0.08);
+  addFirePipe(2.2, 4.2, -3.2, 2.2, 4.2, 3.0, 0.08);
+  addFirePipe(-2.4, 6.25, -3.0, -2.4, 6.25, 3.0, 0.08);
+  addFirePipe(-4.5, 8.3, -0.4, 4.5, 8.3, -0.4, 0.09);
+  addFirePipe(-4.5, 10.3, -1.2, 4.5, 10.3, -1.2, 0.09);
+  const sprinklerPts = [
+    [-3.2, 4.2, -0.2], [-1.0, 4.2, -0.2], [1.2, 4.2, -0.2], [3.2, 4.2, -0.2],
+    [-3.0, 6.25, 1.1], [-0.6, 6.25, 1.1], [1.6, 6.25, 1.1], [3.4, 6.25, 1.1],
+    [-2.8, 2.15, -1.8], [0.0, 2.15, -1.8], [2.6, 2.15, -1.8],
+    [2.2, 4.2, -2.2], [2.2, 4.2, 0.4], [2.2, 4.2, 2.2],
+    [-2.4, 6.25, -2.0], [-2.4, 6.25, 0.6], [-2.4, 6.25, 2.4],
+    [-3.2, 8.3, -0.4], [-1.0, 8.3, -0.4], [1.2, 8.3, -0.4], [3.2, 8.3, -0.4],
+    [-3.2, 10.3, -1.2], [-1.0, 10.3, -1.2], [1.2, 10.3, -1.2], [3.2, 10.3, -1.2],
+  ];
+  for (let si = 0; si < sprinklerPts.length; si++) {
+    const pt = sprinklerPts[si];
+    addSprinkler(pt[0], pt[1], pt[2]);
+  }
+
   const tweens = [];
 
   const SEQ_LABELS = [
@@ -1928,8 +2347,12 @@
     }),
     wall: new THREE.MeshLambertMaterial({ color: 0xf4f5f7, emissive: 0x2a2a2c, flatShading: true }),
     water: new THREE.MeshLambertMaterial({ color: 0x2f6bff, emissive: 0x143088, flatShading: true }),
-    hvac: new THREE.MeshLambertMaterial({ color: 0xf0d000, emissive: 0x6a5800, flatShading: true }),
+    hvac: new THREE.MeshLambertMaterial({ color: 0xffd400, emissive: 0x6a5800, flatShading: true }),
+    hvacFlange: new THREE.MeshLambertMaterial({ color: 0xd4b000, emissive: 0x5a4500, flatShading: true }),
     elec: new THREE.MeshLambertMaterial({ color: 0xe03333, emissive: 0x5a0808, flatShading: true }),
+    light: new THREE.MeshLambertMaterial({ color: 0x8b5cf6, emissive: 0x4c1d95, flatShading: true }),
+    lightFace: new THREE.MeshLambertMaterial({ color: 0xc4b5fd, emissive: 0x6d28d9, flatShading: true }),
+    fire: new THREE.MeshLambertMaterial({ color: 0xff8a1f, emissive: 0x7a3a08, flatShading: true }),
     tower: new THREE.MeshLambertMaterial({ color: 0x8a93a0, emissive: 0x1a1c1e, flatShading: true }),
     tank: new THREE.MeshLambertMaterial({ color: 0x4a7ab8, emissive: 0x123056, flatShading: true }),
     plant: new THREE.MeshLambertMaterial({ color: 0x6d7580, emissive: 0x16181a, flatShading: true }),
@@ -2179,20 +2602,27 @@
       seqAddBox(g9, finishMat, 0.16, 0.08, SQD - 0.4, -(SQW * 0.5 + 0.08), y, 0);
     }
     // One entrance only: the front door and its canopy stay, the other elevations get finish bands but no door.
-    // second-fix: lights, air outlets, sanitary fittings
-    const lightMat = seqCloneMat(seqMat.elec);
-    lightMat.color.setHex(0xffe08a);
-    lightMat.emissive.setHex(0x6a4a10);
+    // second-fix: purple fluorescent panels (step 9), sanitary fittings.
+    const lightMat = seqCloneMat(seqMat.light);
+    const lightFaceMat = seqCloneMat(seqMat.lightFace);
     const outletMat = seqCloneMat(seqMat.hvac);
     const sanitaryMat = seqCloneMat(seqMat.water);
     sanitaryMat.color.setHex(0xdfe7ef);
     sanitaryMat.emissive.setHex(0x2a3340);
     for (let lv = 0; lv < 5; lv++) {
-      const yLight = seqFloorTop(lv + 1) - SQSLAB - 0.12;
-      seqAddBox(g9, lightMat, 0.55, 0.06, 0.18, -1.8, yLight, 0.8);
-      seqAddBox(g9, lightMat, 0.55, 0.06, 0.18, 1.8, yLight, -0.6);
-      seqAddBox(g9, outletMat, 0.35, 0.05, 0.35, 0.2, yLight, -1.5);
-      seqAddBox(g9, outletMat, 0.35, 0.05, 0.35, -2.2, yLight, 1.4);
+      const yLight = seqFloorTop(lv + 1) - SQSLAB - 0.14;
+      for (const [lx, lz] of [[-3.2, -2.0], [-1.1, -2.0], [1.1, -2.0], [3.2, -2.0],
+                              [-3.2, 0.2], [-1.1, 0.2], [1.1, 0.2], [3.2, 0.2],
+                              [-3.2, 2.2], [-1.1, 2.2], [1.1, 2.2], [3.2, 2.2]]) {
+        seqAddBox(g9, lightMat, 0.85, 0.05, 0.28, lx, yLight, lz);
+        seqAddBox(g9, lightFaceMat, 0.72, 0.02, 0.2, lx, yLight - 0.03, lz);
+      }
+      for (const cz of [-2.6, -0.9, 0.9, 2.6]) {
+        seqAddBox(g9, lightMat, 0.32, 0.05, 0.32, 0.15, yLight, cz);
+        seqAddBox(g9, lightFaceMat, 0.24, 0.02, 0.24, 0.15, yLight - 0.03, cz);
+      }
+      seqAddBox(g9, outletMat, 0.38, 0.05, 0.38, -2.4, yLight, 1.5);
+      seqAddBox(g9, outletMat, 0.38, 0.05, 0.38, 2.5, yLight, -1.6);
     }
     seqAddBox(g9, sanitaryMat, 0.55, 0.42, 0.42, -3.4, seqFloorTop(0) + 0.35, 2.6);
     seqAddBox(g9, sanitaryMat, 0.42, 0.55, 0.42, -3.4, seqFloorTop(0) + 0.55, 2.05);
@@ -2243,10 +2673,20 @@
       host.add(p.capA);
       host.add(p.capB);
       if (p.hit) host.add(p.hit);
+      if (p.extras) {
+        for (let ei = 0; ei < p.extras.length; ei++) host.add(p.extras[ei]);
+      }
     }
+    for (let i = 0; i < fireExtras.length; i++) host.add(fireExtras[i]);
     for (let i = 0; i < bossClashes.length; i++) {
-      host.add(bossClashes[i].marker);
-      host.add(bossClashes[i].markHit);
+      const c = bossClashes[i];
+      host.add(c.marker);
+      if (c.outline) host.add(c.outline);
+      if (c.beam) host.add(c.beam);
+      if (c.ring) host.add(c.ring);
+      if (c.ring2) host.add(c.ring2);
+      if (c.arrow) host.add(c.arrow);
+      host.add(c.markHit);
     }
   }
   function setClashGlass(open) {
@@ -2259,18 +2699,19 @@
       if (!(base > 0)) return;
       obj.material.transparent = true;
       obj.material.depthWrite = false;
-      obj.material.opacity = open ? base * 0.55 : base;
+      obj.material.opacity = open ? base * 0.16 : base;
     });
   }
   function aimClashCamera(snap) {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const far = aspect < 0.9;
-    cineX = far ? 23 : 15.2;
-    cineY = far ? 13.6 : 8.4;
-    cineZ = far ? 25 : 16.2;
-    cineLX = 0;
-    cineLY = far ? 3.4 : 4.8;
-    cineLZ = 0;
+    // Closer interior framing so the four clash points are readable.
+    cineX = far ? 12.6 : 10.2;
+    cineY = far ? 9.2 : 7.6;
+    cineZ = far ? 14.8 : 12.4;
+    cineLX = 0.2;
+    cineLY = far ? 5.0 : 5.2;
+    cineLZ = 0.2;
     if (snap) {
       wantX = cineX; wantY = cineY; wantZ = cineZ;
       wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
@@ -2283,12 +2724,139 @@
       const g = seqStepGroups[i];
       if (!g) continue;
       g.visible = true;
-      g.traverse((obj) => { if (obj.isMesh && obj !== seqGlow) obj.visible = true; });
+      g.traverse((obj) => { if (obj.isMesh && obj !== seqGlow && !obj.userData.keepHidden) obj.visible = true; });
     }
     if (seqGlow) seqGlow.visible = false;
+    updateMepLegend();
   }
   buildSeqGeometry();
   mountMepOnStep7();
+
+  // Local inspection windows: small openings in ONLY the surfaces that hide a clash crossing
+  // (suspended ceiling, floor slab, tray / fire pipe in front of clash 1, underside of the duct at clash 3).
+  // Each window is centred on the clash point and follows it as the camera moves, so the numbered arrow
+  // can be seen landing on the actual intersection. Active only during clash detection.
+  const clashWinUniforms = [];
+  function clashWinCenter(id) {
+    const rec = bossClashes.find((c) => c.id === id);
+    const v = new THREE.Vector3();
+    if (rec) rec.marker.getWorldPosition(v);
+    return v;
+  }
+  // radius: world units; opts.axis: limit window along a direction [x,y,z,halfLen]; opts.bottomOnly: only downward faces.
+  function addClashWindow(mesh, ids, radius, opts) {
+    if (!mesh || !mesh.isMesh || !mesh.material) return;
+    opts = opts || {};
+    const prev = mesh.material;
+    const mat = prev.clone();
+    mat.userData.baseOpacity = prev.userData.baseOpacity;
+    mat.userData.glass = prev.userData.glass;
+    mat.userData.seqClone = prev.userData.seqClone;
+    const centers = ids.map(clashWinCenter);
+    const cidx = ids.map((id, i) => i);
+    const u = { uWinOn: { value: 0 }, uWinScale: { value: 1 }, uWinRes: { value: new THREE.Vector2(1, 1) }, centers, clips: centers.map(() => new THREE.Vector4()) };
+    clashWinUniforms.push(u);
+    mesh.material = mat;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWinOn = u.uWinOn;
+      shader.uniforms.uWinScale = u.uWinScale;
+      shader.uniforms.uWinRes = u.uWinRes;
+      centers.forEach((c, i) => { shader.uniforms['uWinClip' + i] = { value: u.clips[i] }; });
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWinWorld;\nvarying vec3 vWinNormal;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvWinWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWinNormal = normalize(mat3(modelMatrix) * objectNormal);');
+      const body = centers.map((c, ci) => {
+        let extra = '';
+        if (opts.axis) {
+          const a = opts.axis;
+          extra = 'm *= 1.0 - smoothstep(' + a[3].toFixed(2) + ', ' + (a[3] + 0.2).toFixed(2) + ', abs(dot(vWinWorld - wc, vec3(' + a[0].toFixed(3) + ', ' + a[1].toFixed(3) + ', ' + a[2].toFixed(3) + '))));';
+        }
+        if (opts.bottomOnly) extra += 'm *= step(vWinNormal.y, -0.5);';
+        return '\n        {\n' +
+          '          vec3 wc = vec3(' + c.x.toFixed(4) + ', ' + c.y.toFixed(4) + ', ' + c.z.toFixed(4) + ');\n' +
+          '          vec3 tc = wc - cameraPosition;\n' +
+          '          float lc = length(tc);\n' +
+          '          vec3 tf = vWinWorld - cameraPosition;\n' +
+          '          float along = dot(tf, tc / lc);\n' +
+          '          if (along < lc - 0.03) {\n' +
+          '            vec4 cc = uWinClip' + ci + ';\n' +
+          '            vec2 dc = (vWinNdc - cc.xy / cc.w) * 0.5 * uWinRes;\n' +
+          '            float r = ' + radius.toFixed(3) + ' * uWinScale / max(cc.w, 0.1);\n' +
+          '            float m = 1.0 - smoothstep(r * 0.8, r, length(dc));\n' +
+          '            ' + extra + '\n' +
+          '            winMask = max(winMask, m);\n' +
+          '          }\n' +
+          '        }';
+      }).join('\n');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWinWorld;\nvarying vec3 vWinNormal;\nuniform float uWinOn;\nuniform float uWinScale;\nuniform vec2 uWinRes;' + centers.map((c, i) => '\nuniform vec4 uWinClip' + i + ';').join(''))
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' +
+        '        if (uWinOn > 0.5) {\n' +
+        '          vec2 vWinNdc = (gl_FragCoord.xy / uWinRes) * 2.0 - 1.0;\n' +
+        '          float winMask = 0.0;\n' +
+        body + '\n' +
+        '          if (winMask > 0.002) {\n' +
+        '            if (!gl_FrontFacing) discard;\n' +
+        '            if (winMask > 0.45) discard;\n' +
+        '          }\n' +
+        '        }');
+    };
+    mat.customProgramCacheKey = () => 'clashwin-' + ids.join('_') + '-' + radius + '-' + (opts.axis ? 'a' : '') + (opts.bottomOnly ? 'b' : '');
+  }
+  function setupClashWindows() {
+    const kids = (gi) => (seqStepGroups[gi] ? seqStepGroups[gi].children : []);
+    kids(7).forEach((m) => {
+      if (!m.isMesh) return;
+      const y = m.position.y;
+      if (Math.abs(m.scale.y - 0.06) < 1e-6 && Math.abs(y - 4.42) < 0.05) addClashWindow(m, ['wh'], 0.95);
+      if (Math.abs(m.scale.y - 0.06) < 1e-6 && Math.abs(y - 6.5) < 0.05) addClashWindow(m, ['riser'], 0.95);
+    });
+    kids(3).forEach((m) => {
+      if (!m.isMesh) return;
+      if (Math.abs(m.position.y - 4.56) < 0.05 && m.scale.x > 10) addClashWindow(m, ['wh'], 0.95);
+      if (Math.abs(m.position.y - 6.64) < 0.05 && m.scale.x > 10) addClashWindow(m, ['riser'], 0.95);
+    });
+    const tray = bossPipeMeshes[19];
+    if (tray) { addClashWindow(tray.mesh, ['wh'], 0.8); (tray.extras || []).forEach((e) => addClashWindow(e, ['wh'], 0.8)); }
+    fireExtras.forEach((e) => addClashWindow(e, ['wh'], 0.8));
+    // Clash 3 is also hidden by a partition wall (step 8) and by a foreground duct diffuser (pipe 15 extras);
+    // open a small window in those, and in the front face of duct 9 so the tray under it shows.
+    kids(7).forEach((m) => {
+      if (!m.isMesh) return;
+      if (Math.abs(m.position.x + 2.40) < 0.05 && Math.abs(m.position.z - 0.35) < 0.05 && Math.abs(m.position.y - 7.68) < 0.05) addClashWindow(m, ['he'], 1.1);
+    });
+    const fg = bossPipeMeshes[15];
+    if (fg) (fg.extras || []).forEach((e) => addClashWindow(e, ['he'], 1.1));
+    if (fg) addClashWindow(fg.mesh, ['he'], 1.1);
+    const duct = bossPipeMeshes[9];
+    if (duct) addClashWindow(duct.mesh, ['he'], 1.1);
+    // Clash 4: the riser passes up through the duct, so the duct itself hides the crossing. Open the duct locally.
+    // and a partition wall (step 8) in front of clash 4 in the zoomed view after item 2 is resolved.
+    kids(7).forEach((m) => {
+      if (!m.isMesh) return;
+      if (Math.abs(m.position.x - 2.70) < 0.05 && Math.abs(m.position.z + 0.55) < 0.05 && Math.abs(m.position.y - 5.60) < 0.05) addClashWindow(m, ['riser'], 0.8);
+    });
+    const duct4 = bossPipeMeshes[12];
+    if (duct4) { addClashWindow(duct4.mesh, ['riser'], 0.6); (duct4.extras || []).forEach((e) => addClashWindow(e, ['riser'], 0.6)); }
+  }
+  const _clashWinSize = new THREE.Vector2();
+  const _clashWinV4 = new THREE.Vector4();
+  function updateClashWindows() {
+    const on = document.body.classList.contains('boss-mode') && bossPhase !== 'won' ? 1 : 0;
+    const size = renderer.getDrawingBufferSize(_clashWinSize);
+    const pxPerUnit = size.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) * 0.5));
+    for (let i = 0; i < clashWinUniforms.length; i++) {
+      const u = clashWinUniforms[i];
+      u.uWinOn.value = on;
+      u.uWinRes.value.copy(size);
+      u.uWinScale.value = pxPerUnit;
+      for (let k = 0; k < u.centers.length; k++) {
+        _clashWinV4.set(u.centers[k].x, u.centers[k].y, u.centers[k].z, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+        u.clips[k].copy(_clashWinV4);
+      }
+    }
+  }
+  setupClashWindows();
 
   function appearGroup(group, instant) {
     group.visible = true;
@@ -2318,11 +2886,10 @@
     });
   }
 
-  // Slow reveal: during step review the newly built step assembles piece by piece
-  // over about 3.4 s, so the player can see what was just added.
-  // After the reveal, hold the finished step, then go to the next island automatically.
-  const REVEAL_DUR = 3.4;
-  const REVIEW_HOLD = 0.8;
+  // Brief reveal: show the new construction step assembling, then leave quickly
+  // for the next-island approach view (user asked to speed this up).
+  const REVEAL_DUR = 1.15;
+  const REVIEW_HOLD = 0.18;
   let stepReveal = null;
   let reviewGhost = false;
   function revealEase(u) { return u * u * (3 - 2 * u); }
@@ -2411,8 +2978,8 @@
     // Build order: bottom to top, so the step reads as being assembled.
     meshes.sort((a, b) => a.userData.rvBase.py - b.userData.rvBase.py);
     const items = [];
-    const span = 1.5;
-    const each = REVEAL_DUR - span;
+    const span = Math.min(0.55, REVEAL_DUR * 0.48);
+    const each = Math.max(0.4, REVEAL_DUR - span);
     meshes.forEach((m, idx) => {
       const mat = m.material;
       const targetOp = (mat && mat.userData && mat.userData.baseOpacity != null) ? mat.userData.baseOpacity : 1;
@@ -2781,6 +3348,7 @@
     arrow.visible = true;
   }
   function updateHud() {
+    updateMepLegend();
     hudCount.textContent = '已施工 ' + solvedN + '/10';
     if (hudScore) hudScore.textContent = '得分 ' + scoreN + '/30';
     if (bossPhase === 'fight' || bossPhase === 'intro') {
@@ -2810,14 +3378,16 @@
     bossTitle.textContent = bossPhase === 'won' ? BOSS_COPY.defeatedTitle : BOSS_COPY.introTitle;
     bossProgress.textContent = BOSS_COPY.progress(bossResolved, total);
     bossHints.replaceChildren();
+    let currentPicked = false;
     for (let i = 0; i < BOSS_COPY.clashes.length; i++) {
       const c = BOSS_COPY.clashes[i];
       const rec = bossClashes[i];
       const li = document.createElement('li');
       if (rec && rec.resolved) li.className = 'done';
+      if (!currentPicked && !(rec && rec.resolved)) { li.className = 'current'; currentPicked = true; }
       const sys = document.createElement('div');
       sys.className = 'sys';
-      sys.textContent = c.name;
+      sys.textContent = (i + 1) + '. ' + c.name;
       const tx = document.createElement('div');
       tx.textContent = rec && rec.resolved ? c.ok : c.hint;
       li.appendChild(sys);
@@ -2996,6 +3566,18 @@
   }
   document.getElementById('victory-close').addEventListener('click', hideVictory);
 
+  function updateMepLegend() {
+    const el = document.getElementById('mep-legend');
+    if (!el) return;
+    const step7 = seqStepGroups[6];
+    const show = document.body.classList.contains('boss-mode')
+      || bossPhase !== 'off'
+      || seqComplete
+      || (seqPhase === 'play' && seqStep >= 7)
+      || (step7 && step7.visible);
+    el.classList.toggle('open', !!show);
+    el.setAttribute('aria-hidden', show ? 'false' : 'true');
+  }
   function startBossFinale() {
     if (bossPhase !== 'off') return;
     bossPhase = 'intro';
@@ -3007,42 +3589,140 @@
     if (seqGlow) seqGlow.visible = false;
     if (seqGlowLight) seqGlowLight.intensity = 0.25;
     setClashGlass(true);
+    ghostSlabs(true);
     aimIsland = -1;
     aimClashCamera(true);
-    cineT = 1.15;
+    cineT = 0.85;
     if (camera.fov !== 62) {
       camera.fov = 62;
       camera.updateProjectionMatrix();
     }
     bossPanel.classList.add('open');
+    document.body.classList.add('boss-mode');
     refreshBossPanel();
     updateHud();
+    updateMepLegend();
+  }
+  // Clash-resolution demonstration:
+  // 1) zoom in while the clash still looks clashed, 2) animate the level change,
+  // 3) hold the separated state, 4) return to the overview.
+  const DEMO_ZOOM = 1.4;
+  const DEMO_MOVE_AT = 1.4;
+  const DEMO_MOVE_DUR = 1.8;
+  const DEMO_HOLD_AT = 3.2;
+  const DEMO_BACK_AT = 5.0;
+  const DEMO_END = 6.2;
+  let clashDemo = null;
+  const _demoPos = new THREE.Vector3();
+
+  function collectClashParts(rec) {
+    const parts = [];
+    for (let i = 0; i < bossPipeMeshes.length; i++) {
+      const p = bossPipeMeshes[i];
+      if (!p.pick || p.pick.kind !== 'clash' || p.pick.id !== rec.id) continue;
+      const lift = p.pick.side === 'a' ? rec.splitA : rec.splitB;
+      const objs = [p.mesh, p.capA, p.capB];
+      if (p.hit) objs.push(p.hit);
+      if (p.extras) for (let ei = 0; ei < p.extras.length; ei++) objs.push(p.extras[ei]);
+      const items = objs.map((o) => ({ o, y0: o.position.y }));
+      parts.push({ p, lift, items });
+    }
+    return parts;
+  }
+  function applyClashSeparation(demo, u) {
+    for (const part of demo.parts) {
+      for (const it of part.items) it.o.position.y = it.y0 + part.lift * u;
+    }
+  }
+  function finishClashMaterials(part) {
+    const p = part.p;
+    const fixed = MEP_FIXED[p.sys] || MEP_MAT[p.sys];
+    p.mesh.material = fixed;
+    p.capA.material = p.sys === 'hvac' ? (MEP_FIXED.hvacFlange || fixed) : fixed;
+    p.capB.material = p.sys === 'hvac' ? (MEP_FIXED.hvacFlange || fixed) : fixed;
+    if (p.extras) {
+      for (let ei = 0; ei < p.extras.length; ei++) {
+        const ex = p.extras[ei];
+        if (ex.material === MEP_MAT.hvac || ex.material === MEP_MAT.hvacFlange) {
+          ex.material = ex.material === MEP_MAT.hvacFlange ? (MEP_FIXED.hvacFlange || fixed) : fixed;
+        }
+      }
+    }
+  }
+  function hideClashMarker(rec) {
+    rec.marker.visible = false;
+    if (rec.outline) rec.outline.visible = false;
+    if (rec.beam) rec.beam.visible = false;
+    if (rec.ring) rec.ring.visible = false;
+    if (rec.ring2) rec.ring2.visible = false;
+    if (rec.arrow) rec.arrow.visible = false;
+    rec.markHit.visible = false;
   }
   function resolveClash(id) {
     const rec = bossClashes.find((c) => c.id === id);
     if (!rec || rec.resolved) return false;
+    if (clashDemo) return false;
     rec.resolved = true;
-    rec.marker.visible = false;
-    rec.markHit.visible = false;
     bossResolved += 1;
-    for (let i = 0; i < bossPipeMeshes.length; i++) {
-      const p = bossPipeMeshes[i];
-      if (!p.pick || p.pick.kind !== 'clash' || p.pick.id !== id) continue;
-      p.mesh.material = MEP_FIXED[p.sys];
-      p.capA.material = MEP_FIXED[p.sys];
-      p.capB.material = MEP_FIXED[p.sys];
-      const lift = p.pick.side === 'a' ? rec.splitA : rec.splitB;
-      p.mesh.position.y += lift;
-      p.capA.position.y += lift;
-      p.capB.position.y += lift;
-    }
-    const copy = BOSS_COPY.clashes.find((c) => c.id === id);
+    rec.marker.getWorldPosition(_demoPos);
+    clashDemo = {
+      rec, t: 0, parts: collectClashParts(rec),
+      fx: _demoPos.x, fy: _demoPos.y, fz: _demoPos.z,
+      moved: false, done: false,
+    };
     playSfx('success');
-    showBossToast(true, copy ? copy.ok : '已排除碰撞');
     refreshBossPanel();
     updateHud();
-    if (bossResolved >= bossClashes.length) defeatBoss();
     return true;
+  }
+  function tickClashDemo(dt) {
+    if (!clashDemo) return;
+    const d = clashDemo;
+    d.t += dt;
+    if (d.t >= DEMO_MOVE_AT && !d.moved) {
+      d.moved = true;
+      hideClashMarker(d.rec);
+    }
+    if (d.moved) {
+      let u = Math.min(1, Math.max(0, (d.t - DEMO_MOVE_AT) / DEMO_MOVE_DUR));
+      u = u * u * (3 - 2 * u);
+      applyClashSeparation(d, u);
+      if (u >= 1 && !d.done) {
+        d.done = true;
+        for (const part of d.parts) finishClashMaterials(part);
+        const copy = BOSS_COPY.clashes.find((c) => c.id === d.rec.id);
+        showBossToast(true, copy ? copy.ok : '已排除碰撞');
+      }
+    }
+    if (d.t >= DEMO_END) {
+      clashDemo = null;
+      if (bossResolved >= bossClashes.length) defeatBoss();
+    }
+  }
+  function applyClashDemoCamera() {
+    if (!clashDemo) return;
+    const d = clashDemo;
+    let k = 1;
+    if (d.t < DEMO_ZOOM) k = d.t / DEMO_ZOOM;
+    else if (d.t < DEMO_BACK_AT) k = 1;
+    else k = Math.max(0, 1 - (d.t - DEMO_BACK_AT) / (DEMO_END - DEMO_BACK_AT));
+    k = k * k * (3 - 2 * k);
+    if (k <= 0) return;
+    // Close-in view from the same side as the overview, aimed at the clash point.
+    const portrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.9;
+    const dx = cineX - cineLX, dy = cineY - cineLY, dz = cineZ - cineLZ;
+    const dl = Math.hypot(dx, dy, dz) || 1;
+    // Portrait: pull the resolve zoom back a little so clash 4 stays inside the narrow frame.
+    const dist = portrait ? 13.3 : 7.0;
+    const tx = d.fx + dx / dl * dist;
+    const ty = d.fy + dy / dl * dist + 0.6;
+    const tz = d.fz + dz / dl * dist;
+    cineX = cineX + (tx - cineX) * k;
+    cineY = cineY + (ty - cineY) * k;
+    cineZ = cineZ + (tz - cineZ) * k;
+    cineLX = cineLX + (d.fx - cineLX) * k;
+    cineLY = cineLY + (d.fy - cineLY) * k;
+    cineLZ = cineLZ + (d.fz - cineLZ) * k;
   }
   function defeatBoss() {
     if (bossPhase === 'won') return;
@@ -3064,7 +3744,7 @@
     }, 1100);
   }
   function tryBossClick(ev) {
-    if (bossPhase !== 'fight' || cineT > 0) return;
+    if (bossPhase !== 'fight' || cineT > 0 || clashDemo) return;
     const now = performance.now();
     if (now < bossClickLock) return;
     pointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
@@ -3178,30 +3858,62 @@
     continueFromStepReview();
   });
   let arriveFocus = -1;
-  function aimArrivalCamera(next) {
+  // Put the character on the next island's approach bridge, close enough that
+  // nearBlueprint is true (hint: click glowing BIM board), facing the board.
+  function placeApproach(next) {
     const isl = ISLANDS[next];
-    const dx = boy.position.x - isl.x;
-    const dz = boy.position.z - isl.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const bx = dx / len;
-    const bz = dz / len;
+    const len = Math.hypot(isl.x, isl.z) || 1;
+    const ux = isl.x / len;
+    const uz = isl.z / len;
+    const bpR = len - BP_IN;
     const portrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
-    // Stand off the next island itself, on the side toward the character, so the
-    // island and its question board sit closer and in the centre.
-    const dist = portrait ? 28 : 25;
-    cineX = isl.x + bx * dist;
-    cineY = portrait ? 11.4 : 9.6;
-    cineZ = isl.z + bz * dist;
-    cineLX = isl.x;
-    cineLY = portrait ? 4.2 : 3.4;
-    cineLZ = isl.z;
+    // Stand on the pale bridge just short of the board (within NEAR2).
+    const standR = bpR - (portrait ? 3.4 : 3.8);
+    boy.position.set(ux * standR, 0, uz * standR);
+    boy.rotation.y = Math.atan2(ux, uz);
+    // Camera behind the character looking toward the board / island.
+    yaw = Math.atan2(-ux, -uz);
+    pitch = portrait ? 0.38 : 0.42;
+    updateBasis();
+    if (bridges[next]) {
+      const b = bridges[next];
+      b.userData.g = 1;
+      b.scale.z = 1;
+      b.visible = true;
+      b.position.set(
+        Math.cos(isl.ang) * (BR_OUT - BR_LEN * 0.5),
+        0.1,
+        Math.sin(isl.ang) * (BR_OUT - BR_LEN * 0.5)
+      );
+    }
+  }
+  function aimArrivalCamera(next) {
+    // Follow-style framing behind the character toward the BIM board.
+    const portrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+    const dist = portrait ? 11.5 : 13.2;
+    const ahead = portrait ? 4.2 : 5.0;
+    const shoulder = portrait ? 0.35 : 1.1;
+    updateBasis();
+    const horiz = dist * Math.cos(pitch);
+    const vert = dist * Math.sin(pitch);
+    cineX = boy.position.x - fx * horiz + rx * shoulder;
+    cineY = vert + 1.35;
+    cineZ = boy.position.z - fz * horiz + rz * shoulder;
+    cineLX = boy.position.x + fx * ahead;
+    cineLY = portrait ? 1.55 : 1.7;
+    cineLZ = boy.position.z + fz * ahead;
   }
   function startCine(from, next) {
     aimIsland = next;
     if (next >= 0) {
-      // Shorter trip that moves in toward the next island instead of pulling out to an overview.
+      placeApproach(next);
       aimArrivalCamera(next);
-      cineT = 1.45;
+      // Land on the photo-like approach framing quickly after the brief review.
+      wantX = cineX; wantY = cineY; wantZ = cineZ;
+      wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
+      camera.position.set(cineX, cineY, cineZ);
+      camera.lookAt(cineLX, cineLY, cineLZ);
+      cineT = 0.35;
       if (camera.fov !== 60) {
         camera.fov = 60;
         camera.updateProjectionMatrix();
@@ -3374,6 +4086,8 @@
     push('#step-next');
     push('#joy');
     push('#hint');
+    push('#mep-legend');
+    push('#boss-panel');
     return out;
   }
   function lbBuildingBox(W, H) {
@@ -3404,10 +4118,13 @@
     const bld = lbBuildingBox(W, H);
     const M = 6;
     const placed = [];
+    const bossLabelsOff = bossPhase === 'intro' || bossPhase === 'fight' || bossPhase === 'won';
     for (let i = 0; i < ISLAND_SPRITES.length; i++) {
       const lab = ISLAND_SPRITES[i];
       const isl = ISLANDS[i];
       lab.position.set(isl.x, 7.2, isl.z);
+      // Clash detection: island name cards sat across the building and hid pipes/markers.
+      if (bossLabelsOff) { lab.visible = false; continue; }
       let inView = false;
       for (const y of [-4.6, 0, 2]) {
         _lbT.set(isl.x, y, isl.z);
@@ -3636,7 +4353,7 @@
     const coarse = matchMedia('(pointer: coarse)').matches || w < 820;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.25 : 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h);
     sizeMap();
     if (victoryEl.classList.contains('open')) sizeVictoryFx();
@@ -3836,11 +4553,26 @@
     if (bossPhase !== 'off') {
       bossRoot.visible = false;
       for (let i = 0; i < bossClashes.length; i++) {
-        const m = bossClashes[i].marker;
+        const rec = bossClashes[i];
+        const m = rec.marker;
         if (!m.visible) continue;
-        const s = 0.92 + Math.sin(time * 4.4 + i) * 0.12;
+        const s = 0.95 + Math.sin(time * 4.4 + i) * 0.14;
         m.scale.setScalar(s);
-        m.material.opacity = 0.78 + Math.sin(time * 5 + i) * 0.16;
+        m.material.opacity = 1;
+        if (rec.outline) {
+          rec.outline.scale.setScalar(s);
+          rec.outline.material.opacity = 0;
+        }
+        if (rec.beam) {
+          rec.beam.material.opacity = 0.75 + Math.sin(time * 3.6 + i) * 0.22;
+          rec.beam.scale.y = 1 + Math.sin(time * 2.8 + i) * 0.08;
+        }
+        if (rec.ring) {
+          const rs = 1 + Math.sin(time * 3.2 + i) * 0.12;
+          rec.ring.scale.set(rs, rs, rs);
+          rec.ring.material.opacity = 0;
+          if (rec.ring2) { rec.ring2.scale.set(rs, rs, rs); rec.ring2.material.opacity = rec.ring.material.opacity; }
+        }
       }
     }
 
@@ -3860,6 +4592,10 @@
         }
       }
       aimClashCamera(false);
+      if (clashDemo) {
+        tickClashDemo(dt);
+        applyClashDemoCamera();
+      }
       wantX = cineX; wantY = cineY; wantZ = cineZ;
       wantLX = cineLX; wantLY = cineLY; wantLZ = cineLZ;
     } else if (stepReview) {
@@ -3966,6 +4702,7 @@
     setState(st);
 
     updateIslandLabels();
+    updateClashWindows();
     renderer.render(scene, camera);
     if (!ready) {
       ready = true;
@@ -4016,14 +4753,20 @@
       const rec = bossClashes[i];
       rec.resolved = true;
       rec.marker.visible = false;
+      if (rec.outline) rec.outline.visible = false;
+      if (rec.beam) rec.beam.visible = false;
+      if (rec.ring) rec.ring.visible = false;
+    if (rec.ring2) rec.ring2.visible = false;
+      if (rec.arrow) rec.arrow.visible = false;
       rec.markHit.visible = false;
     }
     for (let i = 0; i < bossPipeMeshes.length; i++) {
       const p = bossPipeMeshes[i];
       if (!p.pick || p.pick.kind !== 'clash') continue;
-      p.mesh.material = MEP_FIXED[p.sys];
-      p.capA.material = MEP_FIXED[p.sys];
-      p.capB.material = MEP_FIXED[p.sys];
+      const fixed = MEP_FIXED[p.sys] || MEP_MAT[p.sys];
+      p.mesh.material = fixed;
+      p.capA.material = p.sys === 'hvac' ? (MEP_FIXED.hvacFlange || fixed) : fixed;
+      p.capB.material = p.sys === 'hvac' ? (MEP_FIXED.hvacFlange || fixed) : fixed;
     }
     coreMat.color.setHex(0x1a4a44);
     coreMat.emissive.setHex(0x1ec9b0);
@@ -4032,8 +4775,10 @@
     bossLight.color.setHex(0x66ffdd);
     bossLight.intensity = 0.8;
     bossPanel.classList.add('open');
+    document.body.classList.add('boss-mode');
     refreshBossPanel();
     updateHud();
+    updateMepLegend();
   }
   function exposeDebugApi() {
     window.__BOSS_DEBUG = {
@@ -4095,6 +4840,7 @@
         }
         document.body.dataset.seqPhase = seqPhase;
         updateHud();
+        updateMepLegend();
       },
     };
   }
